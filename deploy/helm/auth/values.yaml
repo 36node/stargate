@@ -1,10 +1,11 @@
-fullnameOverride: stargate-next
+fullnameOverride: stargate
 replicaCount: 1
 # Keep these labels unchanged when upgrading an existing Deployment.
-selectorName: stargate-next
+selectorName: stargate
+selectorComponent: stargate
 podAnnotations: {}
 image:
-  repository: docker.io/stargate/auth
+  repository: docker.io/36node/stargate
   tag: "0.1.0"
   digest: ""
   pullPolicy: IfNotPresent

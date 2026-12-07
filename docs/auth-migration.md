@@ -9,7 +9,7 @@
 - 新密码使用 scrypt。导入的 legacy-md5 凭证在首次正确密码登录时升级。
 - username 可空，username/phone/email 至少填写一个；旧 accountId 保留。
 - PostgreSQL 承担短期失败计数，不再依赖 Redis。
-- 服务端 SDK 包名为 `@36node/auth-client`，不能直接替换旧 SDK 的调用方式。
+- 服务端 SDK 包名为 `@36node/stargate-client`，不能直接替换旧 SDK 的调用方式。
 
 ## 切换步骤
 
@@ -42,14 +42,14 @@ pnpm --filter auth import:legacy --apply
 
 ## 镜像内迁移入口
 
-正式发布的 Auth 镜像包含 SQL 迁移和编译后的 CLI，不依赖宿主机 Node、pnpm 或 tsx：
+正式发布的 Stargate 镜像包含 SQL 迁移和编译后的 CLI，不依赖宿主机 Node、pnpm 或 tsx：
 
 ```sh
-docker run --rm --env-file auth-migration.env docker.io/stargate/auth:0.1.0 node dist/migrate.js
+docker run --rm --env-file auth-migration.env docker.io/36node/stargate:0.1.0 node dist/migrate.js
 # 旧数据导入：默认 dry-run，确认后添加 --apply
-docker run --rm --env-file auth-import.env docker.io/stargate/auth:0.1.0 node dist/import-legacy.js
+docker run --rm --env-file auth-import.env docker.io/36node/stargate:0.1.0 node dist/import-legacy.js
 ```
 
 建表只需要 AUTH_DATABASE_URL。导入额外需要 AUTH_IMPORT_DATABASE_URL。业务服务需要 AUTH_DATABASE_URL 与三个独立认证密钥。Secret 文件由部署环境维护，不应提交源码。
 
-新 Helm chart 位于 `deploy/helm/auth`，使用已有 Secret；默认内部服务 `stargate-next:9527`，targetPort 为 9528。迁移 Job 为普通 Job，名称带 Helm revision，供部署器等待完成。
+新 Helm chart 位于 `deploy/helm/auth`，使用已有 Secret；默认内部服务 `stargate:9527`，targetPort 为 9528。迁移 Job 为普通 Job，名称带 Helm revision，供部署器等待完成。

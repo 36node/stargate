@@ -40,7 +40,7 @@ jobs:
       - run: pnpm build
       - uses: azure/setup-helm@v4.3.0
       - run: helm lint deploy/helm/auth --set existingSecret=auth-test && node scripts/verify-auth-chart.mjs
-      - run: pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
+      - run: pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
       - run: docker build -f apps/auth/Dockerfile -t stargate-auth:ci .
       - name: Test container with independently installed SDK
         run: bash scripts/smoke-auth-container.sh

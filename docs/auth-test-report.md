@@ -87,7 +87,7 @@ pnpm build
 
 docker compose -p stargate-auth-test -f apps/auth/compose.test.yaml up -d --wait
 AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
-pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
+pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
 docker build -f apps/auth/Dockerfile -t stargate-auth:local .
 AUTH_SMOKE_DATABASE_URL=postgresql://auth:auth_test_only@host.docker.internal:55432/auth_test bash scripts/smoke-auth-container.sh
 ```
@@ -136,3 +136,9 @@ CI 同时覆盖 Linux 容器，补充了本地 macOS 测试的运行平台差异
 - 在独立空库 auth_image_test 上使用镜像执行迁移，重复执行成功，再通过独立 SDK 包完成账户与会话链路。
 - Helm lint 与渲染断言通过：单一普通迁移 Job、revision 命名、TTL 3600、内部服务 stargate-next:9527、容器端口 9528、已有 Secret 必填、digest 优先、旧 selector 兼容及 podAnnotations。
 - 本地首次容器链路遇到 19528 端口已有另一会话服务，导致测试访问了错误服务并收到 API_KEY_INVALID；换独立端口通过，随后将烟测默认改为 Docker 动态分配端口，避免并行会话冲突。
+
+## Stargate 命名与发布调整
+
+网站标题、文档、SDK 示例统一为 Stargate。SDK 包名为 `@36node/stargate-client`，正式导出 `createStargateClient`、`StargateApiError`、`StargateTransportError`；保留初版函数与错误类的别名。默认镜像改为 `docker.io/36node/stargate:0.1.0`，默认服务与 Deployment 名称为 `stargate`。旧 Deployment 可显式配置 selectorName 和 selectorComponent，避免修改不可变 selector。
+
+首次向 `stargate/auth` 发布时，两种架构均构建成功，但 Docker Hub 因 `insufficient_scope` 拒绝推送；该运行不记为发布成功。后续采用用户指定的 `36node/stargate`。

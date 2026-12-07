@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 
 import {
-  AuthApiError,
-  AuthTransportError,
-  createAuthClient,
+  createStargateClient,
+  StargateApiError,
+  StargateTransportError,
 } from "../src/index.js";
 
 it("freezes the namespace and captures credentials once", async () => {
@@ -17,7 +17,7 @@ it("freezes the namespace and captures credentials once", async () => {
       return Response.json({});
     },
   };
-  const client = createAuthClient(options);
+  const client = createStargateClient(options);
   options.ns = "admin";
   options.apiKey = "changed";
   await client.accounts.create({ phone: "123", password: "password" });
@@ -34,7 +34,7 @@ it.each([
   undefined,
   null,
 ])("omits ns header for default space %s", async (ns) => {
-  const client = createAuthClient({
+  const client = createStargateClient({
     endpoint: "https://auth.example",
     apiKey: "secret",
     ns,
@@ -47,7 +47,7 @@ it.each([
   await client.login({ login: "name", password: "secret" });
 });
 it("maps API errors with request id", async () => {
-  const client = createAuthClient({
+  const client = createStargateClient({
     endpoint: "https://auth.example",
     apiKey: "secret",
     fetch: async () =>
@@ -62,7 +62,7 @@ it("maps API errors with request id", async () => {
   await expect(
     client.login({ login: "a", password: "b" })
   ).rejects.toMatchObject({
-    name: "AuthApiError",
+    name: "StargateApiError",
     code: "LOGIN_INVALID",
     status: 401,
     requestId: "request-1",
@@ -70,7 +70,7 @@ it("maps API errors with request id", async () => {
 });
 it("does not retry mutations or follow redirects with credentials", async () => {
   let calls = 0;
-  const client = createAuthClient({
+  const client = createStargateClient({
     endpoint: "https://auth.example",
     apiKey: "secret",
     fetch: async (_url, init) => {
@@ -81,15 +81,19 @@ it("does not retry mutations or follow redirects with credentials", async () => 
   });
   await expect(
     client.accounts.create({ phone: "1", password: "password" })
-  ).rejects.toBeInstanceOf(AuthTransportError);
+  ).rejects.toBeInstanceOf(StargateTransportError);
   expect(calls).toBe(1);
 });
 it.each(["", "a/b", " "])("rejects bad ns %s", (ns) =>
   expect(() =>
-    createAuthClient({ endpoint: "https://auth.example", apiKey: "key", ns })
+    createStargateClient({
+      endpoint: "https://auth.example",
+      apiKey: "key",
+      ns,
+    })
   ).toThrow());
 it("supports no-content responses and token forwarding", async () => {
-  const client = createAuthClient({
+  const client = createStargateClient({
     endpoint: "https://auth.example",
     apiKey: "key",
     fetch: async (_url, init) => {
@@ -103,11 +107,11 @@ it("supports no-content responses and token forwarding", async () => {
   expect(await client.logout("token")).toBeUndefined();
 });
 it("errors are distinguishable", () =>
-  expect(new AuthApiError("X", 400, "x")).toBeInstanceOf(Error));
+  expect(new StargateApiError("X", 400, "x")).toBeInstanceOf(Error));
 
 it("enforces the configured timeout without retry", async () => {
   let calls = 0;
-  const client = createAuthClient({
+  const client = createStargateClient({
     endpoint: "https://auth.example",
     apiKey: "key",
     timeoutMs: 10,
@@ -123,6 +127,6 @@ it("enforces the configured timeout without retry", async () => {
   });
   await expect(
     client.login({ login: "a", password: "b" })
-  ).rejects.toBeInstanceOf(AuthTransportError);
+  ).rejects.toBeInstanceOf(StargateTransportError);
   expect(calls).toBe(1);
 });

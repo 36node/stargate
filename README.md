@@ -1,4 +1,4 @@
-# Stargate Auth
+# Stargate
 
 供应用后端调用的统一认证服务，提供账户、密码认证和会话管理。
 
@@ -27,27 +27,27 @@ pnpm --filter auth dev
 默认监听 `127.0.0.1:9528`。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。生产环境应通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。
 
 ```ts
-import { createAuthClient } from '@36node/auth-client';
+import { createStargateClient } from '@36node/stargate-client';
 
-const auth = createAuthClient({
+const stargate = createStargateClient({
   endpoint: process.env.AUTH_ENDPOINT!,
   apiKey: process.env.AUTH_API_KEY!,
   // ns: 'shop-customer', // 可选，不传默认 null
 });
 
-const account = await auth.accounts.create({
+const account = await stargate.accounts.create({
   phone: '13800000000',
   password,
   idempotencyKey: registrationOperationId,
 });
-const tokens = await auth.login({ login: account.phone!, password });
+const tokens = await stargate.login({ login: account.phone!, password });
 ```
 
 当前 SDK 从源码构建或打包安装，不假设 npm 已发布：
 
 ```bash
-pnpm --filter @36node/auth-client build
-pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
+pnpm --filter @36node/stargate-client build
+pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
 # 在调用方后端项目中安装 artifacts 下的 tgz 文件。
 ```
 
@@ -56,7 +56,7 @@ pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
 | 路径 | 内容 |
 | --- | --- |
 | `apps/auth` | 内部认证服务、SQL 迁移、OpenAPI 与测试 |
-| `packages/auth-sdk` | 专用服务端 SDK，包名 `@36node/auth-client` |
+| `packages/auth-sdk` | 专用服务端 SDK，包名 `@36node/stargate-client` |
 | `apps/docs` | 静态文档站，可构建到 GitHub Pages |
 | `docs/legacy` | 旧说明与旧发布流程参考 |
 
@@ -65,7 +65,7 @@ pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
 ## 开发与验证
 
 ```bash
-pnpm dev                 # Auth + 文档站（4173）
+pnpm dev                 # Stargate + 文档站（4173）
 pnpm sdk:generate        # 从运行时输入 schema 生成 OpenAPI，再生成 SDK 类型
 pnpm check
 pnpm typecheck
@@ -81,7 +81,7 @@ AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_tes
 ```bash
 pnpm docs:build          # apps/docs/dist；构建时校验本地链接
 # 先完成数据库迁移，再启动容器服务
-docker compose --profile app up -d --build auth
+docker compose --profile app up -d --build stargate
 ```
 
 ## 账户空间与凭证
