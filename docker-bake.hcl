@@ -1,33 +1,11 @@
-variable "STARGATE_NEXT_TAGS" {
-  default = ""
+variable "AUTH_TAG" {
+  default = "stargate-auth:local"
 }
-
-variable "PLAYGROUND_TAGS" {
-  default = ""
-}
-
-variable "DB_TAGS" {
-  default = ""
-}
-
 group "default" {
-  targets = ["stargate-next", "playground", "db"]
+  targets = ["auth"]
 }
-
-target "stargate-next" {
-  context    = "apps/stargate-next"
-  dockerfile = "Dockerfile"
-  tags       = STARGATE_NEXT_TAGS != "" ? split("\n", trimspace(STARGATE_NEXT_TAGS)) : []
-}
-
-target "playground" {
-  context    = "apps/playground"
-  dockerfile = "Dockerfile"
-  tags       = PLAYGROUND_TAGS != "" ? split("\n", trimspace(PLAYGROUND_TAGS)) : []
-}
-
-target "db" {
-  context    = "."
-  dockerfile = "packages/db/Dockerfile"
-  tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
+target "auth" {
+  context = "."
+  dockerfile = "apps/auth/Dockerfile"
+  tags = [AUTH_TAG]
 }

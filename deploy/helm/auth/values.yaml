@@ -1,0 +1,28 @@
+fullnameOverride: stargate-next
+replicaCount: 1
+# Keep these labels unchanged when upgrading an existing Deployment.
+selectorName: stargate-next
+podAnnotations: {}
+image:
+  repository: docker.io/stargate/auth
+  tag: "0.1.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+# Pre-create a Secret containing AUTH_DATABASE_URL, AUTH_API_KEY,
+# AUTH_JWT_SECRET and AUTH_CREDENTIAL_SECRET. Values never belong in this file.
+existingSecret: ""
+service:
+  port: 9527
+migration:
+  enabled: true
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+env:
+  AUTH_ACCESS_TOKEN_TTL: "900"
+  AUTH_SESSION_TTL: "604800"
+  AUTH_MAX_FAILURES: "5"
+  AUTH_LOCK_SECONDS: "900"

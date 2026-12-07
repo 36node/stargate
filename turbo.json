@@ -1,59 +1,46 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": ["**/.env.*local"],
-  "globalEnv": ["BUILD_STANDALONE"],
+  "globalDependencies": [
+    "**/.env.*local"
+  ],
+  "globalEnv": [
+    "BUILD_STANDALONE"
+  ],
   "ui": "stream",
   "envMode": "loose",
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "test"],
+      "dependsOn": [
+        "^build"
+      ],
       "outputs": [
-        "dist/**",
-        "dist/*.js",
-        "dist/*.d.ts",
-        ".next/**",
-        "!.next/cache/**",
-        "**/generated/**",
-        "storybook-static/**",
-        ".react-email/**"
+        "dist/**"
       ]
     },
     "build:ci": {
-      "dependsOn": ["^build:ci"],
+      "dependsOn": [
+        "^build:ci"
+      ],
       "outputs": [
-        "dist/**",
-        "dist/*.js",
-        "dist/*.d.ts",
-        ".next/**",
-        "!.next/cache/**",
-        "**/generated/**",
-        "storybook-static/**",
-        ".react-email/**"
+        "dist/**"
       ]
     },
     "test": {
-      "dependsOn": ["@36node/stargate-next-sdk#build:ci", "^test"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["@36node/stargate-next-sdk#build:ci", "^typecheck"]
-    },
-    "analyze": {
-      "dependsOn": ["^analyze"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "dev": {
-      "dependsOn": ["@36node/stargate-next-sdk#build:ci"],
+      "dependsOn": [
+        "^build"
+      ],
       "cache": false,
       "persistent": true
-    },
-    "translate": {
-      "dependsOn": ["^translate"],
-      "cache": false
-    },
-    "clean": {
-      "cache": false
-    },
-    "//#clean": {
-      "cache": false
     }
   }
 }

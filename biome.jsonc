@@ -44,6 +44,10 @@
       "!**/deploy"
     ]
   },
+  "overrides": [{
+    "includes": ["apps/auth/test/**", "packages/auth-sdk/test/**"],
+    "linter": {"rules": {"style": {"noNonNullAssertion": "off"}, "suspicious": {"useAwait": "off"}}}
+  }],
   "linter": {
     "rules": {
       "nursery": {

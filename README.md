@@ -1,156 +1,97 @@
-# Stargate Next
+# Stargate Auth
 
-Stargate Next 是一个基于 pnpm 与 Turborepo 的 Monorepo，用于承载下一代认证服务及其 Playground。
+供应用后端调用的统一认证服务，提供账户、密码认证和会话管理。
 
-## 应用
+- **账户空间**：可选 `ns` 字符串，不传或传 `null` 使用默认空间；同一手机号可在不同空间注册。
+- **服务端 SDK**：初始化时固定地址、服务凭证和账户空间。
+- **PostgreSQL**：保存账户、会话、幂等记录和认证失败计数，无需 Redis。
+- **内部服务**：所有业务接口都需要服务 API Key；客户端通过应用自己的后端访问。
 
-- `apps/stargate`：保留为可本地运行的旧 Auth 参考服务，不属于 pnpm workspace 或 CI。
-- `apps/stargate-next`：NestJS 服务，也是 PostgreSQL 与 Redis 的唯一消费者。
-- `apps/playground`：通过旧 Stargate 进行认证的 Next.js 管理后台壳。
+注册流程、短信、人机验证、用户资料、组织与业务权限由应用负责。
 
-## 包
+[使用文档](https://36node.github.io/stargate-next/) · [OpenAPI](apps/auth/openapi.json) · [测试报告](docs/auth-test-report.md)
 
-- `packages/stargate-next-sdk`：由 `apps/stargate-next/openapi.json` 生成的 Stargate Next API 绑定。
-- `packages/db`：Stargate Next 认证域的 Prisma Client 与 migration。
-- `packages/next-stargate`：旧 Stargate 的 Next.js 会话、JWT 验证和 Cookie 集成。
+## 快速开始
 
-## 前置条件
-
-需要 Node.js `>=24 <25`、pnpm `>=11 <12`（仓库冻结版本 `11.24.0`）与 Docker：
+Node.js 24、pnpm 11.24.0、Docker（或 PostgreSQL 16）。
 
 ```bash
-nvm use 24
 pnpm install
-docker compose up -d
-```
-
-根目录的 `docker-compose.yaml` 会启动：
-
-- PostgreSQL：供 Stargate Next 使用，端口 `5432`
-- Redis：供新旧 Stargate 使用，端口 `6379`
-- MongoDB：供旧 Stargate 使用，端口 `27017`
-
-## 启动 Stargate Next
-
-先初始化 PostgreSQL schema，再启动新服务。默认监听 `9527`：
-
-```bash
+node scripts/init-auth-env.mjs
+# 已有 .env 时脚本拒绝覆盖；请按 .env.example 补齐 AUTH_* 配置。
+docker compose up -d --wait postgres
 pnpm db:migrate
-pnpm --filter stargate-next dev
+pnpm --filter auth dev
 ```
 
-复制 `apps/stargate-next/env.example` 到根 `.env` 后填入独立密钥。除数据库与 Redis 地址外，Admin/Service API Key、JWT、Captcha HMAC、Refresh HMAC primary 和 Tenant API Key HMAC primary 均为必填且所有 secret 必须两两不同；secondary key 用于无停机轮换，必须同时提供 ID 和 secret。部署环境始终使用真实 Captcha；固定验证码仅供隔离的自动化测试使用。
+默认监听 `127.0.0.1:9528`。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。生产环境应通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。
 
-```dotenv
-DATABASE_URL=postgresql://postgres:123456@localhost:5432/stargate-next-local?schema=public
-REDIS_URL=redis://localhost:6379
-PORT=9527
+```ts
+import { createAuthClient } from '@36node/auth-client';
+
+const auth = createAuthClient({
+  endpoint: process.env.AUTH_ENDPOINT!,
+  apiKey: process.env.AUTH_API_KEY!,
+  // ns: 'shop-customer', // 可选，不传默认 null
+});
+
+const account = await auth.accounts.create({
+  phone: '13800000000',
+  password,
+  idempotencyKey: registrationOperationId,
+});
+const tokens = await auth.login({ login: account.phone!, password });
 ```
 
-`/health/live` 只检查进程存活；`/health/ready` 会检查 PostgreSQL 与 Redis。
-
-Account 与 Session 管理接口要求 `x-api-key`；Captcha、login、refresh 与 logout 不要求服务 API Key。`apps/stargate-next/openapi.json` 是公开 API 的契约来源，`packages/stargate-next-sdk` 仅导出从该契约生成的 client。
-
-## 初始化 Stargate Next 账户
-
-执行迁移后运行：
+当前 SDK 从源码构建或打包安装，不假设 npm 已发布：
 
 ```bash
-pnpm seed
+pnpm --filter @36node/auth-client build
+pnpm --filter @36node/auth-client pack --pack-destination ./artifacts
+# 在调用方后端项目中安装 artifacts 下的 tgz 文件。
 ```
 
-该命令会幂等地创建或恢复 `stargate` 账户，默认密码为 `stargate@36node`。
+## 目录
 
-## 黑盒验收
+| 路径 | 内容 |
+| --- | --- |
+| `apps/auth` | 内部认证服务、SQL 迁移、OpenAPI 与测试 |
+| `packages/auth-sdk` | 专用服务端 SDK，包名 `@36node/auth-client` |
+| `apps/docs` | 静态文档站，可构建到 GitHub Pages |
+| `docs/legacy` | 旧说明与旧发布流程参考 |
 
-迁移必须在黑盒测试前由开发者或 CI 单独执行。测试不会创建 schema 或调用 migration：
+`apps/playground`、`apps/stargate-next`、`apps/stargate` 以及旧数据库和服务包暂留作迁移参考，已从默认 workspace、开发、构建和 CI 中退出。新实现不调用这些包。
+
+## 开发与验证
 
 ```bash
-DATABASE_URL=postgresql://postgres:123456@localhost:5432/stargate-next-blackbox pnpm db:migrate
-PORT=9530 STARGATE_ENDPOINT=http://127.0.0.1:9530 \
-STARGATE_ADMIN_API_KEY=local-admin-api-key STARGATE_API_KEY=local-service-api-key \
-STARGATE_JWT_SECRET=local-jwt-secret CAPTCHA_HMAC_SECRET=local-captcha-hmac-secret \
-REFRESH_KEY_HMAC_PRIMARY_KEY_ID=primary-2026 \
-REFRESH_KEY_HMAC_PRIMARY_SECRET=local-refresh-primary-secret \
-TENANT_API_KEY_HMAC_PRIMARY_KEY_ID=tenant-primary-2026 \
-TENANT_API_KEY_HMAC_PRIMARY_SECRET=local-tenant-key-primary-secret \
-CAPTCHA_TEST_MODE=true CAPTCHA_TEST_CODE=ABCD \
-REDIS_KEY_PREFIX=stargate-next:blackbox: \
-pnpm --filter stargate-next dev
+pnpm dev                 # Auth + 文档站（4173）
+pnpm sdk:generate        # 从运行时输入 schema 生成 OpenAPI，再生成 SDK 类型
+pnpm check
+pnpm typecheck
+pnpm test
+pnpm build
 
-STARGATE_ENDPOINT=http://127.0.0.1:9530 \
-STARGATE_API_KEY=local-service-api-key \
-pnpm --filter stargate-next test:api
+docker compose -p stargate-auth-test -f apps/auth/compose.test.yaml up -d --wait
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
 ```
 
-使用相同环境变量执行 `pnpm --filter stargate-next test:sdk` 验证生成 SDK。`seed:legacy-fixture` 仅应在 migration 后、测试服务启动前执行。
-
-### 代理浏览器验收授权
-
-对本仓库的本地、PR Preview 与 UAT 环境执行代理辅助的浏览器验收时，默认授权代理识别并填写页面提供的 CAPTCHA，并使用仓库约定的测试账号完成登录、退出及只读功能验证，无需重复询问。该授权不适用于生产环境，不授权绕过 CAPTCHA 或浏览器安全拦截，也不授权修改真实用户数据；如果执行平台的安全策略要求逐次确认，以平台策略为准。
-
-## 启动旧 Stargate
-
-旧服务位于 `apps/stargate`，有独立的 lockfile 和依赖。旧 Stargate 依赖与 Node 26 不兼容，请使用 Node 22 运行（`nvm use 22`）。默认监听 `9527`，与 Stargate Next 保持兼容；两者不能同时使用默认端口：
+集成测试使用真实 HTTP、已构建 SDK 和 PostgreSQL，会重建专用测试库的 `auth` schema。必须使用名字以 `_test` 结尾的独立测试库。
 
 ```bash
-pnpm dev:stargate
+pnpm docs:build          # apps/docs/dist；构建时校验本地链接
+# 先完成数据库迁移，再启动容器服务
+docker compose --profile app up -d --build auth
 ```
 
-该命令要求已通过前置步骤启动 Redis 与 MongoDB；它会在必要时为 `apps/stargate` 安装独立依赖，然后使用以下默认环境变量启动旧服务：
+## 账户空间与凭证
 
-```dotenv
-MONGO_URL=mongodb://localhost:27017/auth-dev
-REDIS_URL=redis://localhost:6379
-API_KEY=playground-dev-api-key
-JWT_SECRET_KEY=playground-dev-jwt-secret
-PORT=9527
-```
+`ns` 是数据分组，不是调用方的访问授权。当前所有持有服务 API Key 的后端属于同一信任域，能够选择任意空间。不互信的应用应独立部署。应用不能直接透传终端用户提供的 ns。
 
-可以在命令前覆盖这些变量，例如 `PORT=9528 pnpm dev:stargate`。
+username、phone、email 至少填写一个。登录标识在空间内唯一；软删除后仍保留标识。账号 ID 全局唯一，ns 不可变更。
 
-脚本安装依赖时会使用 `--ignore-workspace`：`apps/stargate` 被根 workspace 排除，如果不带该参数，pnpm 仍会向上识别根 `pnpm-workspace.yaml`，导致依赖没有安装到旧服务自己的 `node_modules`，从而出现 `nest: command not found`。
+Access Token 默认 15 分钟有效，Session 默认 7 天。刷新不延长会话。自助改密保留当前会话，管理员重置密码、禁用与删除账户撤销全部会话。已签发 JWT 在仅做本地验签的调用方中可存活至自身过期。
 
-生产环境必须为 `API_KEY` 与 `JWT_SECRET_KEY` 使用独立的随机密钥，不能使用上述示例值。
+## 迁移
 
-## 启动 Playground 并对接旧 Stargate
-
-Playground 默认监听 `3000`。其环境变量必须与旧 Stargate 的 API Key、JWT 签名配置完全匹配：
-
-```bash
-STARGATE_ENDPOINT=http://localhost:9527 \
-STARGATE_API_KEY=playground-dev-api-key \
-STARGATE_JWT_SECRET=playground-dev-jwt-secret \
-pnpm --filter playground dev
-```
-
-配置映射如下：
-
-| 旧 Stargate | Playground | 要求 |
-| --- | --- | --- |
-| `API_KEY` | `STARGATE_API_KEY` | 值必须相同；Playground 用它请求旧服务的 `/auth/@login`。 |
-| `JWT_SECRET_KEY` | `STARGATE_JWT_SECRET` | 使用 HS256 时值必须相同，用于验证登录后返回的 JWT。 |
-| 旧服务地址与 `PORT` | `STARGATE_ENDPOINT` | 指向旧 Stargate 的完整地址，例如 `http://localhost:9527`。 |
-| `JWT_SECRET_KEY` | `STARGATE_JWT_PUBLIC_KEY` | 仅旧服务改为 RS256 后使用其对应公钥；此时不设置 `STARGATE_JWT_SECRET`。 |
-
-`STARGATE_API_KEY` 仅在 Playground 服务端使用，不会发送到浏览器。Playground 的开发端口由 `apps/playground/package.json` 中的 `next dev -p 3000` 指定。Playground 不需要 PostgreSQL、Redis 或 MongoDB；`/health` 也不会访问任何外部资源。
-
-## 同时开发
-
-在基础设施启动且环境变量已配置后，可使用：
-
-```bash
-pnpm dev
-```
-
-它会启动 Playground（`3000`）和 Stargate Next（`9527`）。如需同时运行旧 Stargate，请为其中一个服务显式设置不同的 `PORT`。
-
-使用 `pnpm build`、`pnpm typecheck` 和 `pnpm test` 验证 workspace。
-
-GitHub Actions 使用 `ubuntu-latest`、Node.js `24.20.0` 与 pnpm `11.24.0`。应用镜像基于 Docker Hub 官方 Node Alpine 镜像构建，发布目标仍为 Harbor。Repository Variable `IMAGE_REGISTRY_PROVIDER` 当前仅接受 `harbor`，未配置时默认使用 Harbor；其他值会在发布前直接失败。fork PR 会完成测试、应用构建和本地 Docker smoke，但不会读取发布 Secrets、推送镜像或调用 Cyclops。
-
-仓库目前未提供开源许可证；上述改造只完成公开源码所需的技术准备，不代表项目已经完成开源发布。
-
-架构与迁移计划见
-[`docs/rewrite-with-mekong.md`](docs/rewrite-with-mekong.md) 和
-[`docs/rewrite.md`](docs/rewrite.md)。
+详见 [迁移说明](docs/auth-migration.md)。导入器支持本仓库旧 Stargate Next 的 PostgreSQL 数据，保留账户 ID，`default` 租户映射为 `ns=null`；旧 Session、租户设置和 API Key 不迁移。最早版本 MongoDB 需要先完成独立的数据转换。

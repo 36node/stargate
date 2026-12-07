@@ -1,0 +1,31 @@
+{
+  "name": "auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "build": "tsc -p tsconfig.json",
+    "build:ci": "pnpm build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "test": "vitest run test/unit.test.ts",
+    "test:integration": "vitest run test/integration.test.ts",
+    "migrate": "tsx src/migrate.ts",
+    "import:legacy": "tsx src/import-legacy.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "pg": "^8.19.0",
+    "jose": "^6.0.12",
+    "zod": "catalog:zod"
+  },
+  "devDependencies": {
+    "@36node/auth-client": "workspace:*",
+    "@types/pg": "^8.18.0",
+    "@types/node": "catalog:toolchain",
+    "tsx": "catalog:toolchain",
+    "typescript": "catalog:toolchain",
+    "vitest": "catalog:toolchain"
+  }
+}
