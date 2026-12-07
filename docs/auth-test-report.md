@@ -123,3 +123,9 @@ AUTH_SMOKE_DATABASE_URL=postgresql://auth:auth_test_only@host.docker.internal:55
 线上文件核对：index.html、quickstart.html、architecture.html、sdk.html、sessions.html、deployment.html、api.html、style.css、site.js、openapi.json 全部返回 HTTP 200，内容与 `DOCS_SOURCE_REF=codex/internal-auth node apps/docs/build.mjs` 的产物逐字节一致。文档明确指向本次重构分支；合并前不会引导读者从旧 main 分支运行新接口。
 
 CI 同时覆盖 Linux 容器，补充了本地 macOS 测试的运行平台差异。Pages 部署仅允许 main 与 codex/internal-auth 两个分支。
+
+### 旧主分支通知工作流
+
+创建草稿 PR 时，旧 main 分支的 `pull_request_target` 飞书通知工作流出现 `startup_failure`，没有创建执行 job，也不属于本次 Auth 验证任务。该流程已在重构分支归档；本报告不把旧通知流程记为 Auth 功能测试失败，也不把它报告为通过。
+
+[旧通知运行记录](https://github.com/36node/stargate-next/actions/runs/47831205824)。
