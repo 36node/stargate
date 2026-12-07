@@ -1,5 +1,14 @@
+import hljs from 'highlight.js/lib/core';
+import typescript from 'highlight.js/lib/languages/typescript';
+import bash from 'highlight.js/lib/languages/bash';
+import json from 'highlight.js/lib/languages/json';
+import sql from 'highlight.js/lib/languages/sql';
+hljs.registerLanguage('ts', typescript);
+hljs.registerLanguage('shell', bash);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('sql', sql);
 const escape = (text) => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-export const code = (text, language='ts') => `<div class="code-block"><div class="code-head"><span>${language}</span><button type="button" class="copy" aria-label="复制代码">复制</button></div><pre><code>${escape(text)}</code></pre></div>`;
+export const code = (text, language='ts') => `<div class="code-block"><div class="code-head"><span>${language}</span><button type="button" class="copy" aria-label="复制代码">复制</button></div><pre><code class="hljs language-${language}">${hljs.getLanguage(language) ? hljs.highlight(text,{language,ignoreIllegals:true}).value : escape(text)}</code></pre></div>`;
 const sourceRef=process.env.DOCS_SOURCE_REF ?? 'main';
 export const pages = [
   {file:'index.html',label:'概览',eyebrow:'STARGATE AUTH',title:'为应用提供统一的身份认证',description:'面向应用后端的轻量认证服务。一个账户空间、一套 SDK，把身份认证接进你自己的产品。',html:`
