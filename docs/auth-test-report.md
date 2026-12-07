@@ -22,6 +22,9 @@
 | Docker 镜像构建 | 通过 | `apps/auth/Dockerfile`，Node 24 Alpine |
 | 独立 SDK 包安装与容器链路 | 通过 | 临时目录 npm 安装 tgz，调用 Docker Auth + PostgreSQL；确认非 root 容器 |
 | 锁文件安装 | 通过 | `pnpm install --frozen-lockfile` |
+| GitHub Auth CI | 通过 | Linux 上重新执行契约同步、lint、类型、测试、构建、容器及独立 SDK 验证 |
+| GitHub Pages 发布 | 通过 | 7 个页面、CSS、JS、OpenAPI 均 HTTP 200，逐文件与本地构建字节一致 |
+| 示例语法高亮 | 通过 | TypeScript、Shell、JSON、SQL 在构建阶段生成高亮标记，无浏览器运行时依赖 |
 
 自动化用例共 **56 项通过，0 项失败**。另有独立 SDK 包与容器运行验证。这里的通过只代表列出的范围，不宣称穷尽所有输入或达到生产容量指标。
 
@@ -107,4 +110,16 @@ AUTH_SMOKE_DATABASE_URL=postgresql://auth:auth_test_only@host.docker.internal:55
 - ns 是同一信任域内的数据隔离，不是内部服务凭证的权限分配；持有服务 Key 的后端可以选择任意空间。
 - 已签发 JWT 在只做本地验签的应用中可以有效至过期；Session 撤销保证后续刷新失败。
 - 未发布 npm 正式版本；SDK 已构建、打包并独立安装验证。
-- GitHub CI 与 Pages 部署结果在发布验证完成后补充到本报告。
+- 公开发布的是静态文档站，未部署生产 Auth 服务，也未执行生产数据迁移。
+
+## 远端验证记录
+
+代码验证提交：`c1a50850cffaea78415b9ffea6e3260170114429`。后续报告更新不改变已验证的服务实现。
+
+- [Auth CI：全部成功](https://github.com/36node/stargate-next/actions/runs/47830686964)
+- [GitHub Pages：发布成功](https://github.com/36node/stargate-next/actions/runs/47830687217)
+- [在线文档站](https://36node.github.io/stargate-next/)
+
+线上文件核对：index.html、quickstart.html、architecture.html、sdk.html、sessions.html、deployment.html、api.html、style.css、site.js、openapi.json 全部返回 HTTP 200，内容与 `DOCS_SOURCE_REF=codex/internal-auth node apps/docs/build.mjs` 的产物逐字节一致。文档明确指向本次重构分支；合并前不会引导读者从旧 main 分支运行新接口。
+
+CI 同时覆盖 Linux 容器，补充了本地 macOS 测试的运行平台差异。Pages 部署仅允许 main 与 codex/internal-auth 两个分支。
