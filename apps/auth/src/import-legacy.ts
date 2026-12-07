@@ -1,7 +1,7 @@
-import "../src/env.js";
+import "./env.js";
 
-import { createPool, transaction } from "../src/database.js";
-import { parseNs } from "../src/validation.js";
+import { createPool, transaction } from "./database.js";
+import { parseNs } from "./validation.js";
 
 const sourceUrl = process.env.AUTH_IMPORT_DATABASE_URL;
 const targetUrl = process.env.AUTH_DATABASE_URL;

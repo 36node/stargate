@@ -129,3 +129,10 @@ CI 同时覆盖 Linux 容器，补充了本地 macOS 测试的运行平台差异
 创建草稿 PR 时，旧 main 分支的 `pull_request_target` 飞书通知工作流出现 `startup_failure`，没有创建执行 job，也不属于本次 Auth 验证任务。该流程已在重构分支归档；本报告不把旧通知流程记为 Auth 功能测试失败，也不把它报告为通过。
 
 [旧通知运行记录](https://github.com/36node/stargate-next/actions/runs/47831205824)。
+
+## 发布交付补充验证
+
+- 迁移与旧数据导入 CLI 已编译进运行时镜像：`node dist/migrate.js` 与 `node dist/import-legacy.js`，无需宿主机 tsx。
+- 在独立空库 auth_image_test 上使用镜像执行迁移，重复执行成功，再通过独立 SDK 包完成账户与会话链路。
+- Helm lint 与渲染断言通过：单一普通迁移 Job、revision 命名、TTL 3600、内部服务 stargate-next:9527、容器端口 9528、已有 Secret 必填、digest 优先、旧 selector 兼容及 podAnnotations。
+- 本地首次容器链路遇到 19528 端口已有另一会话服务，导致测试访问了错误服务并收到 API_KEY_INVALID；换独立端口通过，随后将烟测默认改为 Docker 动态分配端口，避免并行会话冲突。

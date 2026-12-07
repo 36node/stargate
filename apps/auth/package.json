@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run test/unit.test.ts",
     "test:integration": "vitest run test/integration.test.ts",
-    "migrate": "tsx scripts/migrate.ts",
-    "import:legacy": "tsx scripts/import-legacy.ts"
+    "migrate": "tsx src/migrate.ts",
+    "import:legacy": "tsx src/import-legacy.ts"
   },
   "dependencies": {
     "dotenv": "^16.6.1",

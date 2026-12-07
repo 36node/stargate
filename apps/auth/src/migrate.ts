@@ -1,7 +1,7 @@
-import "../src/env.js";
+import "./env.js";
 import { readdir, readFile } from "node:fs/promises";
 
-import { createPool, transaction } from "../src/database.js";
+import { createPool, transaction } from "./database.js";
 
 const url = process.env.AUTH_DATABASE_URL;
 if (!url) {
