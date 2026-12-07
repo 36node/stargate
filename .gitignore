@@ -303,3 +303,6 @@ packages/db/deploy/
 # k6 load-test run artifacts
 apps/stargate-next/load-test/results/*
 !apps/stargate-next/load-test/results/.gitkeep
+
+# Auth build/test artifacts
+/artifacts/

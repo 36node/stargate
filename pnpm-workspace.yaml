@@ -1,8 +1,9 @@
+# Previous Stargate and Playground remain on disk only as migration references.
 packages:
-  - "apps/*"
-  - "!apps/stargate"
-  - "packages/*"
-  - "packages/services/*"
+  - "apps/auth"
+  - "apps/docs"
+  - "packages/auth-sdk"
+  - "packages/typescript-config"
 
 # 限制 pnpm 11 的 registry 请求并发，保持与 pnpm 10 接近，避免压垮 Verdaccio。
 networkConcurrency: 16
