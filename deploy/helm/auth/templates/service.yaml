@@ -8,7 +8,7 @@ spec:
   type: ClusterIP
   selector:
     {{- include "auth.labels" . | nindent 4 }}
-    app.kubernetes.io/component: stargate-next
+    app.kubernetes.io/component: {{ .Values.selectorComponent }}
   ports:
     - name: http
       port: {{ .Values.service.port }}

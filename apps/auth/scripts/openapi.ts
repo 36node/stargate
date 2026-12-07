@@ -297,7 +297,7 @@ operation(
 const spec = {
   openapi: "3.1.0",
   info: {
-    title: "Stargate Auth — internal API",
+    title: "Stargate — internal API",
     version: "0.1.0",
     description:
       "Server-to-server authentication primitives. Registration, CAPTCHA, business authorization and UI belong to the consuming application. All business operations require x-api-key. ns is fixed by the server-side SDK.",

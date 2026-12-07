@@ -1,5 +1,5 @@
 /** Server-side SDK. Never expose apiKey to a browser or mobile application. */
-export type AuthClientOptions = {
+export type StargateClientOptions = {
   endpoint: string;
   apiKey: string;
   ns?: string | null;
@@ -14,7 +14,7 @@ export type PatchAccountInput = components["schemas"]["PatchAccountInput"];
 export type Tokens = components["schemas"]["Tokens"];
 export type Session = components["schemas"]["Session"];
 export type AccountCollection = components["schemas"]["AccountCollection"];
-export class AuthApiError extends Error {
+export class StargateApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly requestId?: string;
@@ -28,19 +28,19 @@ export class AuthApiError extends Error {
     this.code = code;
     this.status = status;
     this.requestId = requestId;
-    this.name = "AuthApiError";
+    this.name = "StargateApiError";
   }
 }
 /** Transport errors never retry mutations automatically: retry account creation with the same idempotencyKey. */
-export class AuthTransportError extends Error {
+export class StargateTransportError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "AuthTransportError";
+    this.name = "StargateTransportError";
   }
 }
 const NS_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const TRAILING_SLASH = /\/$/;
-export function createAuthClient(options: AuthClientOptions) {
+export function createStargateClient(options: StargateClientOptions) {
   const endpoint = new URL(options.endpoint);
   if (
     !["http:", "https:"].includes(endpoint.protocol) ||
@@ -96,17 +96,17 @@ export function createAuthClient(options: AuthClientOptions) {
       });
       value = response.status === 204 ? undefined : await response.json();
     } catch (cause) {
-      throw new AuthTransportError("Auth request failed", { cause });
+      throw new StargateTransportError("Stargate request failed", { cause });
     }
     if (!response.ok) {
       const data = value as {
         error?: { code?: string; message?: string };
         requestId?: string;
       } | null;
-      throw new AuthApiError(
+      throw new StargateApiError(
         data?.error?.code ?? "HTTP_ERROR",
         response.status,
-        data?.error?.message ?? "Auth request failed",
+        data?.error?.message ?? "Stargate request failed",
         data?.requestId ?? response.headers.get("x-request-id") ?? undefined
       );
     }
@@ -158,4 +158,13 @@ export function createAuthClient(options: AuthClientOptions) {
     }),
   });
 }
-export type AuthClient = ReturnType<typeof createAuthClient>;
+export type StargateClient = ReturnType<typeof createStargateClient>;
+
+/** Compatibility exports for applications adopting the initial preview. */
+export {
+  createStargateClient as createAuthClient,
+  StargateApiError as AuthApiError,
+  StargateTransportError as AuthTransportError,
+};
+export type AuthClientOptions = StargateClientOptions;
+export type AuthClient = StargateClient;

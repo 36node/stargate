@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { createAuthClient } from "@36node/auth-client";
+import { createStargateClient } from "@36node/stargate-client";
 import { SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -30,7 +30,7 @@ const logs: object[] = [];
 const server = createAuthServer(pool, config, (event) => logs.push(event));
 let endpoint: string;
 const client = (ns?: string | null) =>
-  createAuthClient({ endpoint, apiKey: config.apiKey, ns });
+  createStargateClient({ endpoint, apiKey: config.apiKey, ns });
 const SCRYPT_PREFIX = /^scrypt\$/;
 const password = "Valid password 123!";
 const newPassword = "Another password 456!";

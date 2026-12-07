@@ -9,7 +9,7 @@ spec:
   selector:
     matchLabels:
       {{- include "auth.labels" . | nindent 6 }}
-      app.kubernetes.io/component: stargate-next
+      app.kubernetes.io/component: {{ .Values.selectorComponent }}
   template:
     metadata:
       {{- with .Values.podAnnotations }}
@@ -18,7 +18,7 @@ spec:
       {{- end }}
       labels:
         {{- include "auth.labels" . | nindent 8 }}
-        app.kubernetes.io/component: stargate-next
+        app.kubernetes.io/component: {{ .Values.selectorComponent }}
     spec:
       securityContext:
         runAsNonRoot: true

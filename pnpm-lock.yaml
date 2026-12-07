@@ -83,7 +83,7 @@ importers:
         specifier: catalog:zod
         version: 4.5.4
     devDependencies:
-      '@36node/auth-client':
+      '@36node/stargate-client':
         specifier: workspace:*
         version: link:../../packages/auth-sdk
       '@types/node':

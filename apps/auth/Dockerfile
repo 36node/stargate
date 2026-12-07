@@ -7,7 +7,7 @@ COPY packages/auth-sdk ./packages/auth-sdk
 COPY apps/auth ./apps/auth
 COPY apps/docs/package.json ./apps/docs/package.json
 RUN pnpm install --frozen-lockfile --ignore-scripts
-RUN pnpm --filter @36node/auth-client build && pnpm --filter auth build
+RUN pnpm --filter @36node/stargate-client build && pnpm --filter auth build
 RUN pnpm --filter auth deploy --legacy --prod /out
 FROM node:24-alpine
 ENV NODE_ENV=production AUTH_HOST=0.0.0.0 AUTH_PORT=9528
