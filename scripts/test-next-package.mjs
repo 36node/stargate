@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const directory = await mkdtemp(join(tmpdir(), 'stargate-next-package-'));
+const directory = await mkdtemp(join(tmpdir(), 'stargate-package-'));
 try {
   for (const path of ['app', 'lib', 'next.config.ts', 'tsconfig.json']) {
     await cp(resolve('apps/next-example', path), join(directory, path), { recursive: true });

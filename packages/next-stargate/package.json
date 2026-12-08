@@ -1,6 +1,6 @@
 {
   "name": "@36node/next-stargate",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Stargate session integration for Next.js App Router",
   "type": "module",
   "license": "MIT",
@@ -50,7 +50,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/36node/stargate-next.git",
+    "url": "git+https://github.com/36node/stargate.git",
     "directory": "packages/next-stargate"
   }
 }

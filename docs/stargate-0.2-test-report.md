@@ -1,4 +1,4 @@
-# Stargate 0.2.0 测试报告
+# Stargate 0.2.1 测试报告
 
 日期：2026-12-08。范围：Stargate 镜像、Helm OCI Chart、@36node/stargate-sdk、@36node/next-stargate 和 apps/next-example。
 
@@ -25,6 +25,10 @@
 Next 测试覆盖匿名会话、页面跳转、缺少/错误 Origin、错误密码、HttpOnly/SameSite Cookie、客户端凭证隔离、RSC 只读 Cookie、Access Token 过期后继续使用会话、固定会话到期时间、篡改/跨空间 Cookie、改密保留当前会话、退出幂等、撤销/停用/重置/删除后即时失效，以及服务故障返回错误而非伪装为未登录。
 
 ## 修复记录
+
+- npm 发布使用 tgz 的绝对路径，避免相对路径被解析为 GitHub 仓库。
+- Kubernetes 烟测在 Pod 就绪后等待 Service 网络可用，再执行认证断言。
+- GitHub 仓库与文档地址迁至 36node/stargate；0.2.0 镜像和 Chart 保持不变，本轮最终发行版本为 0.2.1。
 
 - Next 包采用 Next 的标准 next/headers 与 next/navigation 入口及 Bundler 模块解析，避免显式 .js 入口导致 Turbopack 路由上下文解析失败。
 - 受保护页面和会话 GET 路由明确使用动态渲染，构建不需要运行中的 Stargate 或真实凭证。

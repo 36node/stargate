@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 // Rerunning a failed npm job may resume after the SDK was already published.
@@ -17,10 +18,10 @@ for (const name of ['stargate-sdk', 'next-stargate']) {
     continue;
   }
   if (response.status !== 404) throw new Error(`Registry preflight failed: ${response.status}`);
-  execFileSync('npm', ['publish', file, '--access', 'public', '--provenance', '--registry=https://registry.npmjs.org'], { stdio: 'inherit' });
+  execFileSync('npm', ['publish', resolve(file), '--access', 'public', '--provenance', '--registry=https://registry.npmjs.org'], { stdio: 'inherit' });
 }
 
 // Keep old installations reproducible while directing new users to the SDK.
 execFileSync('npm', ['deprecate', '@36node/stargate-next-sdk@*',
-  'This package is no longer maintained. Use @36node/stargate-sdk for the current Stargate service; see https://36node.github.io/stargate-next/ for migration and integration.',
+  'This package is no longer maintained. Use @36node/stargate-sdk for the current Stargate service; see https://36node.github.io/stargate/ for migration and integration.',
   '--registry=https://registry.npmjs.org'], { stdio: 'inherit' });
