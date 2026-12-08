@@ -1,6 +1,0 @@
-{
-  "apps/stargate-next": "2.2.0",
-  "apps/playground": "2.0.0",
-  "packages/db": "1.2.0",
-  "packages/stargate-next-sdk": "2.2.0"
-}

@@ -2,7 +2,7 @@
 
 ## 变更范围
 
-新服务位于 `apps/auth`，默认端口 9528。新数据位于独立 `auth` schema，迁移不会删除旧 public schema。推荐使用独立目标数据库。
+新服务位于 `apps/stargate`，默认端口 9528。新数据位于独立 `auth` schema，迁移不会删除旧 public schema。推荐使用独立目标数据库。
 
 - Tenant 不再是实体：原 `default` 映射为 `ns=null`，其他 tenantId 原样成为 ns。
 - 删除租户管理、租户 API Key、验证码及相关设置；所有业务接口统一要求 `AUTH_API_KEY`。
@@ -24,8 +24,8 @@
 export AUTH_DATABASE_URL='postgresql://.../new_auth'
 export AUTH_IMPORT_DATABASE_URL='postgresql://.../old_stargate'
 pnpm db:migrate
-pnpm --filter auth import:legacy
-pnpm --filter auth import:legacy --apply
+pnpm --filter stargate import:legacy
+pnpm --filter stargate import:legacy --apply
 ```
 
 导入保留创建/更新时间和软删除记录；原租户禁用时，其下账户保持禁用。对于需要修改的 ns 映射，应在执行导入前明确规则并调整转换；不能在目标有数据后重复覆盖导入。

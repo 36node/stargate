@@ -9,7 +9,7 @@
 
 注册流程、短信、人机验证、用户资料、组织与业务权限由应用负责。
 
-[使用文档](https://36node.github.io/stargate-next/) · [OpenAPI](apps/auth/openapi.json) · [测试报告](docs/auth-test-report.md)
+[使用文档](https://36node.github.io/stargate-next/) · [OpenAPI](apps/stargate/openapi.json) · [测试报告](docs/auth-test-report.md)
 
 ## 快速开始
 
@@ -21,7 +21,7 @@ node scripts/init-auth-env.mjs
 # 已有 .env 时脚本拒绝覆盖；请按 .env.example 补齐 AUTH_* 配置。
 docker compose up -d --wait postgres
 pnpm db:migrate
-pnpm --filter auth dev
+pnpm --filter stargate dev
 ```
 
 默认监听 `127.0.0.1:9528`。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。生产环境应通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。
@@ -55,12 +55,11 @@ pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
 
 | 路径 | 内容 |
 | --- | --- |
-| `apps/auth` | 内部认证服务、SQL 迁移、OpenAPI 与测试 |
+| `apps/stargate` | 内部认证服务、SQL 迁移、OpenAPI 与测试 |
 | `packages/auth-sdk` | 专用服务端 SDK，包名 `@36node/stargate-client` |
 | `apps/docs` | 静态文档站，可构建到 GitHub Pages |
-| `docs/legacy` | 旧说明与旧发布流程参考 |
 
-`apps/playground`、`apps/stargate-next`、`apps/stargate` 以及旧数据库和服务包暂留作迁移参考，已从默认 workspace、开发、构建和 CI 中退出。新实现不调用这些包。
+旧实现、Playground 与旧发布流程已从当前目录删除。历史源码可从 [重构前提交](https://github.com/36node/stargate-next/tree/becca3d0c86d7a05b2f4710820d90be62004d17c) 查看；旧 PostgreSQL 导入工具仍随新服务提供。
 
 ## 开发与验证
 
@@ -72,7 +71,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 
-docker compose -p stargate-auth-test -f apps/auth/compose.test.yaml up -d --wait
+docker compose -p stargate-auth-test -f apps/stargate/compose.test.yaml up -d --wait
 AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
 ```
 

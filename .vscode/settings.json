@@ -1,8 +1,4 @@
 {
-  "tailwindCSS.experimental.configFile": {
-    "apps/playground/packages/ui/styles/globals.css": "apps/playground/{app,packages/ui}/**",
-    "apps/playground/app/styles.css": "apps/playground/**"
-  },
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
@@ -13,9 +9,6 @@
     "editor.defaultFormatter": "biomejs.biome"
   },
   "[typescript]": {
-    "editor.defaultFormatter": "biomejs.biome"
-  },
-  "[typescriptreact]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
   "[css]": {

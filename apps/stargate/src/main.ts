@@ -1,43 +1,28 @@
-import { ValidationPipe } from '@nestjs/common';
-import { HttpAdapterHost, NestFactory } from '@nestjs/core';
-import compression from 'compression';
-import dayjs from 'dayjs';
-import isoWeek from 'dayjs/plugin/isoWeek';
-import minMax from 'dayjs/plugin/minMax';
-import * as sourceMapSupport from 'source-map-support';
+import "./env.js";
 
-import { MongoErrorsInterceptor } from 'src/mongo';
+import { loadConfig } from "./config.js";
+import { createPool } from "./database.js";
+import { createAuthServer } from "./server.js";
 
-import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './common/all-exceptions.filter';
-import { exceptionFactory } from './common/exception-factory';
-import { port, prefix } from './config/config';
-import { writeOpenapi } from './swagger';
-
-dayjs.extend(isoWeek);
-dayjs.extend(minMax);
-
-async function bootstrap() {
-  sourceMapSupport.install();
-  const app = await NestFactory.create(AppModule, {
-    cors: { exposedHeaders: ['Link', 'X-Total-Count'] },
+const config = loadConfig();
+const pool = createPool(config.databaseUrl);
+pool.on("error", () =>
+  console.error(JSON.stringify({ event: "database.connection_error" }))
+);
+const server = createAuthServer(pool, config);
+server.listen(config.port, config.host, () =>
+  console.log(
+    JSON.stringify({ event: "listening", host: config.host, port: config.port })
+  )
+);
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    server.close(() => {
+      pool
+        .end()
+        .then(() => process.exit(0))
+        .catch(() => process.exit(1));
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
   });
-
-  if (prefix) {
-    app.setGlobalPrefix(prefix);
-  }
-
-  app.use(compression());
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, exceptionFactory }));
-
-  const { httpAdapter } = app.get(HttpAdapterHost);
-  app.useGlobalFilters(new AllExceptionsFilter(httpAdapter));
-  app.useGlobalInterceptors(new MongoErrorsInterceptor());
-
-  // setup swagger
-  writeOpenapi(app, prefix);
-
-  await app.listen(port);
 }
-
-bootstrap();

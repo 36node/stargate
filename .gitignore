@@ -267,9 +267,6 @@ $RECYCLE.BIN/
 .github/copilot-instructions.md
 .cursor/
 
-# Database
-packages/db/generated
-packages/db/.probe/
 
 # react.email
 .react-email
@@ -294,15 +291,10 @@ packages/db/.probe/
 /.docker
 
 apps/*/deploy/
-packages/db/deploy/
 
 /data
 
 .mindfs
 
-# k6 load-test run artifacts
-apps/stargate-next/load-test/results/*
-!apps/stargate-next/load-test/results/.gitkeep
-
-# Auth build/test artifacts
+# Stargate build/test artifacts
 /artifacts/

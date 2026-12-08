@@ -2,7 +2,7 @@ import { readFile,writeFile,mkdir,rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { pages,code } from './content.mjs';
 const root=new URL('./',import.meta.url),dist=new URL('dist/',root);
-const spec=JSON.parse(await readFile(new URL('../auth/openapi.json',root),'utf8'));
+const spec=JSON.parse(await readFile(new URL('../stargate/openapi.json',root),'utf8'));
 const esc=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const sourceRef=process.env.DOCS_SOURCE_REF ?? 'main';
 const api=pages.find(p=>p.file==='api.html');

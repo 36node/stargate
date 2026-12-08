@@ -16,7 +16,7 @@ services:
     profiles: ["app"]
     build:
       context: .
-      dockerfile: apps/auth/Dockerfile
+      dockerfile: apps/stargate/Dockerfile
     env_file: .env
     environment:
       AUTH_DATABASE_URL: postgresql://auth:auth_local_only@postgres:5432/auth
