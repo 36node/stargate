@@ -51,7 +51,7 @@ jobs:
           AUTH_SMOKE_DATABASE_URL: postgresql://auth:auth_test_only@host.docker.internal:5432/auth_test
       - uses: actions/upload-artifact@v4
         with:
-          name: auth-sdk-and-docs
+          name: stargate-packages-and-docs
           path: |
             artifacts/*.tgz
             apps/docs/dist
