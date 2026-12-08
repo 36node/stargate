@@ -1,4 +1,5 @@
 import "./env.js";
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 
 import { createPool, transaction } from "./database.js";
@@ -15,7 +16,11 @@ try {
     await db.query(
       "CREATE TABLE IF NOT EXISTS auth.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
     );
-    const dir = new URL("../migrations/", import.meta.url);
+    // Bundled runtime keeps SQL in dist; tsx uses the source migrations.
+    const bundledDir = new URL("./migrations/", import.meta.url);
+    const dir = existsSync(bundledDir)
+      ? bundledDir
+      : new URL("../migrations/", import.meta.url);
     for (const name of (await readdir(dir))
       .filter((v) => v.endsWith(".sql"))
       .sort()) {

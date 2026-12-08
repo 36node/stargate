@@ -26,5 +26,8 @@ for attempt in $(seq 1 40); do
   sleep 0.25
 done
 test "$(docker exec "$container" id -u)" != "0"
+test "$(curl -s -o /dev/null -w '%{http_code}' "${AUTH_SMOKE_ENDPOINT}/health/live")" = "200"
+docker exec "$container" node -e 'if (process.versions.node.split(".")[0] !== "24") process.exit(1); console.log(process.version)'
+docker exec "$container" sh -ec '! command -v npm && ! command -v yarn && ! command -v pnpm && test ! -d /app/node_modules'
 node scripts/smoke-auth-package.mjs
 printf '%s\n' 'Container non-root runtime and packaged SDK smoke: passed'
