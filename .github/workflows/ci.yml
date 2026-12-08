@@ -1,4 +1,4 @@
-name: Auth CI
+name: Stargate CI
 on:
   push:
     branches: [main, 'codex/**']
@@ -32,15 +32,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm sdk:generate && git diff --exit-code -- apps/stargate/openapi.json packages/auth-sdk/src/openapi.ts
+      - run: pnpm sdk:generate && git diff --exit-code -- apps/stargate/openapi.json packages/stargate-sdk/src/openapi.ts
       - run: pnpm check
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:integration
       - run: pnpm build
+      - run: pnpm test:next
       - uses: azure/setup-helm@v4.3.0
-      - run: helm lint deploy/helm/auth --set existingSecret=auth-test && node scripts/verify-auth-chart.mjs
-      - run: pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
+      - run: helm lint deploy/helm/stargate --set existingSecret=auth-test && node scripts/verify-auth-chart.mjs
+      - run: pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts && pnpm --filter @36node/next-stargate pack --pack-destination ./artifacts
+      - run: node scripts/test-next-package.mjs
       - run: docker build -f apps/stargate/Dockerfile -t stargate-auth:ci .
       - name: Test container with independently installed SDK
         run: bash scripts/smoke-auth-container.sh

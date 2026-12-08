@@ -1,0 +1,56 @@
+{
+  "name": "@36node/next-stargate",
+  "version": "0.2.0",
+  "description": "Stargate session integration for Next.js App Router",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:ci": "pnpm build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@36node/stargate-sdk": "workspace:^",
+    "server-only": "0.0.1"
+  },
+  "peerDependencies": {
+    "next": "^16.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:toolchain",
+    "@types/react": "^19.2.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "typescript": "catalog:toolchain",
+    "vitest": "catalog:toolchain"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/36node/stargate-next.git",
+    "directory": "packages/next-stargate"
+  }
+}

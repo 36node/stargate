@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 const directory=await mkdtemp(join(tmpdir(),'auth-sdk-smoke-'));
 try {
   await writeFile(join(directory,'package.json'),JSON.stringify({private:true,type:'module'}));
-  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve('artifacts/36node-stargate-client-0.1.0.tgz')],{cwd:directory,stdio:'pipe'});
+  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve('artifacts/36node-stargate-sdk-0.2.0.tgz')],{cwd:directory,stdio:'pipe'});
   await writeFile(join(directory,'smoke.mjs'),`
 import assert from 'node:assert/strict';
-import { createStargateClient, StargateApiError } from '@36node/stargate-client';
+import { createStargateClient, StargateApiError } from '@36node/stargate-sdk';
 const endpoint=process.env.AUTH_SMOKE_ENDPOINT;
 assert(endpoint, 'AUTH_SMOKE_ENDPOINT is required');
 const auth=createStargateClient({endpoint,apiKey:process.env.AUTH_API_KEY,ns:'package-smoke-'+Date.now()});

@@ -1,6 +1,0 @@
-{
-  "name": "@36node/stargate-client", "version": "0.1.0", "type": "module", "description": "Server-side client for the internal Stargate service", "license": "MIT",
-  "main": "./dist/index.js", "types": "./dist/index.d.ts", "exports": {".": {"types": "./dist/index.d.ts", "import": "./dist/index.js"}}, "files": ["dist"], "engines": {"node": ">=22"},
-  "scripts": {"build": "tsc -p tsconfig.json", "build:ci": "pnpm build", "typecheck": "tsc --noEmit", "test": "vitest run", "prepack": "pnpm build"},
-  "devDependencies": {"@types/node": "catalog:toolchain", "typescript": "catalog:toolchain", "vitest": "catalog:toolchain"}
-}

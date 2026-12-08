@@ -1,6 +1,6 @@
 apiVersion: v2
-name: auth
+name: stargate-chart
 description: Internal Stargate authentication service
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.2.0
+appVersion: "0.2.0"
 type: application
