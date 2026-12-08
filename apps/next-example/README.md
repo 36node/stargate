@@ -41,9 +41,10 @@ pnpm --filter next-example dev
 ## 自动验收
 
 ```sh
-docker compose -p stargate-next-test -f apps/stargate/compose.test.yaml up -d --wait
+# 使用已有 PostgreSQL，先创建以 _test 结尾的独立测试库。
+# 使用根目录 Compose 时：docker compose exec postgres createdb -U auth auth_test
 pnpm build
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:next
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:next
 ```
 
 测试自动启动独立端口的 Stargate 和 Next 生产服务，验证登录、RSC、跨站请求拒绝、空间隔离、改密、撤销、停用、删除与故障处理；进程结束时自动停止。只接受名称以 _test 结尾的数据库。

@@ -34,6 +34,7 @@ node scripts/init-auth-env.mjs`,'shell')}<p>初始化脚本生成三份独立随
     <h2>2. 启动数据库与服务</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
 pnpm --filter stargate dev`,'shell')}<p>迁移显式执行，不在服务启动时隐式改表。检查 <code>http://127.0.0.1:9528/health/ready</code> 应返回 <code>{"ok":true}</code>。</p>
+    <p>根目录 Compose 面向独立开发环境。已有公共 PostgreSQL 时，配置数据库地址并跳过数据库启动步骤；也可运行 <code>docker compose --profile app up -d --build stargate</code>，由迁移任务完成初始化后启动服务。</p>
     <h2>3. 安装 SDK</h2>${code(`pnpm add @36node/stargate-sdk`,'shell')}
     <h2>4. 创建账户并登录</h2>${code(`import { createStargateClient } from '@36node/stargate-sdk';
 
@@ -52,10 +53,11 @@ const tokens = await stargate.login({
   login: account.phone!,
   password: 'a-long-user-supplied-password',
 });`)}<aside>请在应用后端执行这段代码。服务 API Key 不能打包到浏览器、APP 或小程序中。</aside>
-    <h2>5. 跑完整测试</h2>${code(`docker compose -p stargate-auth-test -f apps/stargate/compose.test.yaml up -d --wait
+    <h2>5. 跑完整测试</h2>${code(`# 使用现有 PostgreSQL；根目录 Compose 的示例：
+docker compose exec postgres createdb -U auth auth_test
 pnpm build
 pnpm test
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration`,'shell')}<p>集成测试会重建目标数据库的 <code>auth</code> schema，仅允许名称以 <code>_test</code> 结尾的专用测试库。不要使用业务数据库。</p>`},
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:integration`,'shell')}<p>集成测试会重建目标数据库的 <code>auth</code> schema，仅允许名称以 <code>_test</code> 结尾的专用测试库。不要使用业务数据库。</p>`},
   {file:'architecture.html',label:'账户空间',eyebrow:'DESIGN',title:'账户空间',description:'通过 ns 为不同应用或用户群体建立独立账户空间。同一手机号可以在不同空间注册，密码、账户状态和会话分别管理。',html:`
     <h2>ns 的规则</h2><table><thead><tr><th>值</th><th>含义</th></tr></thead><tbody><tr><td>省略 / null</td><td>默认空间，不表示所有空间</td></tr><tr><td>shop-admin</td><td>一组独立的内部管理员账户</td></tr><tr><td>shop-customer</td><td>APP 和小程序共享的消费者账户</td></tr></tbody></table>
     <p>空间不需要预先创建。允许 1–128 位字母、数字、点、下划线、冒号与连字符，首位必须是字母或数字；大小写敏感。空字符串无效。账户创建后不能修改空间。</p>

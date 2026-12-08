@@ -40,13 +40,17 @@ pnpm check
 pnpm typecheck
 pnpm test
 pnpm build
-docker compose -p stargate-next-test -f apps/stargate/compose.test.yaml up -d --wait
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:next
+# 使用现有 PostgreSQL 中专门创建的 *_test 数据库；以下为根目录 Compose 的连接示例。
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:integration
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:next
 pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 pnpm --filter @36node/next-stargate pack --pack-destination ./artifacts
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test node scripts/test-next-package.mjs
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test node scripts/test-next-package.mjs
 ```
+
+## 公共开发环境复验
+
+已删除本次独立启动的 `stargate-next-release-test` Compose 容器与网络。改用公共 `workspace-postgres-1`，新建专用角色和 `_test` 数据库后，26 项服务集成测试和 15 个 Next.js HTTP 场景再次通过。根目录 Compose 用于其他开发者一键启动，已加入独立迁移任务；配置验证通过。已移除额外的 compose.test.yaml，测试脚本接受现有 PostgreSQL 地址。
 
 ## 发行验收
 

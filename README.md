@@ -15,6 +15,8 @@
 
 Node.js 24、pnpm 11.24.0、Docker（或 PostgreSQL 16）。
 
+根目录 `docker-compose.yaml` 为开发者提供独立的本地环境。已有公共 PostgreSQL 时，直接配置 `AUTH_DATABASE_URL` 并跳过 Compose 启动步骤；测试另建以 `_test` 结尾的数据库。
+
 ```bash
 pnpm install
 node scripts/init-auth-env.mjs
@@ -72,22 +74,23 @@ pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 ## 开发与验证
 
 ```bash
-pnpm dev                 # Stargate + 文档站（4173）
+pnpm dev                 # Stargate、文档站（4173）和 Next 示例（3000）
 pnpm sdk:generate        # 从运行时输入 schema 生成 OpenAPI，再生成 SDK 类型
 pnpm check
 pnpm typecheck
 pnpm test
 pnpm build
 
-docker compose -p stargate-auth-test -f apps/stargate/compose.test.yaml up -d --wait
-AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
+# 使用现有 PostgreSQL，为测试创建独立数据库。使用根目录 Compose 时：
+docker compose exec postgres createdb -U auth auth_test
+AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:integration
 ```
 
 集成测试使用真实 HTTP、已构建 SDK 和 PostgreSQL，会重建专用测试库的 `auth` schema。必须使用名字以 `_test` 结尾的独立测试库。
 
 ```bash
 pnpm docs:build          # apps/docs/dist；构建时校验本地链接
-# 先完成数据库迁移，再启动容器服务
+# 一键构建、迁移数据库并启动服务（先运行 init-auth-env.mjs）
 docker compose --profile app up -d --build stargate
 ```
 

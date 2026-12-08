@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${STARGATE_TEST_CONTEXT:?Choose an explicit local Kubernetes context}"
+: "${STARGATE_TEST_DATABASE_URL:?Use a dedicated existing PostgreSQL database reachable from pods}"
+node --input-type=module -e 'if (!new URL(process.env.STARGATE_TEST_DATABASE_URL).pathname.endsWith("_test")) throw new Error("A dedicated *_test database is required");'
 case "$STARGATE_TEST_CONTEXT" in
   orbstack|docker-desktop|minikube|kind-*) ;;
   *) echo 'This smoke test only accepts a local Kubernetes context.' >&2; exit 1 ;;
@@ -12,11 +14,8 @@ kube=(kubectl --context "$STARGATE_TEST_CONTEXT" --namespace "$namespace")
 "${kube[@]}" create namespace "$namespace" >/dev/null
 cleanup() { "${kube[@]}" delete namespace "$namespace" --wait=false >/dev/null; }
 trap cleanup EXIT
-"${kube[@]}" run postgres --image=postgres:16-alpine --env=POSTGRES_DB=auth_test --env=POSTGRES_USER=auth --env=POSTGRES_PASSWORD=chart_test_only >/dev/null
-"${kube[@]}" expose pod postgres --port=5432 >/dev/null
-"${kube[@]}" wait --for=condition=Ready pod/postgres --timeout=120s
 "${kube[@]}" create secret generic stargate-test \
-  --from-literal=AUTH_DATABASE_URL=postgresql://auth:chart_test_only@postgres:5432/auth_test \
+  --from-literal="AUTH_DATABASE_URL=${STARGATE_TEST_DATABASE_URL}" \
   --from-literal=AUTH_API_KEY=chart-test-api-key-01234567890123456789 \
   --from-literal=AUTH_JWT_SECRET=chart-test-jwt-key-01234567890123456789 \
   --from-literal=AUTH_CREDENTIAL_SECRET=chart-test-credential-key-01234567890123456789 >/dev/null
