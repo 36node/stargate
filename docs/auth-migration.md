@@ -46,9 +46,9 @@ pnpm --filter stargate import:legacy --apply
 
 <!-- x-release-please-start-version -->
 ```sh
-docker run --rm --env-file auth-migration.env docker.io/36node/stargate:0.3.0 node dist/migrate.js
+docker run --rm --env-file auth-migration.env docker.io/36node/stargate:0.3.1 node dist/migrate.js
 # 旧数据导入：默认 dry-run，确认后添加 --apply
-docker run --rm --env-file auth-import.env docker.io/36node/stargate:0.3.0 node dist/import-legacy.js
+docker run --rm --env-file auth-import.env docker.io/36node/stargate:0.3.1 node dist/import-legacy.js
 ```
 <!-- x-release-please-end -->
 
