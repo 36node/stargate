@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-const render=(extra=[])=>execFileSync('helm',['template','stargate','deploy/helm/auth','--set','existingSecret=auth-test',...extra],{encoding:'utf8'});
+const render=(extra=[])=>execFileSync('helm',['template','stargate','deploy/helm/stargate','--set','existingSecret=auth-test',...extra],{encoding:'utf8'});
 const manifests=render().split(/^---\s*$/m);
 const jobs=manifests.filter(v=>/^kind: Job$/m.test(v));
 assert.equal(jobs.length,1);
@@ -22,7 +22,7 @@ assert.match(deployment,/name: auth-test/);
 assert.match(deployment,/runAsNonRoot: true/);
 const digest='sha256:'+'a'.repeat(64);
 assert.ok(render(['--set','image.digest='+digest]).includes('docker.io/36node/stargate@'+digest));
-assert.throws(()=>execFileSync('helm',['template','stargate','deploy/helm/auth'],{stdio:'pipe'}));
+assert.throws(()=>execFileSync('helm',['template','stargate','deploy/helm/stargate'],{stdio:'pipe'}));
 assert.equal(render(['--set','migration.enabled=false']).split(/^---\s*$/m).filter(v=>/^kind: Job$/m.test(v)).length,0);
 const legacy=render(['--set','fullnameOverride=stargate-next','--set','selectorName=stargate-next','--set','selectorComponent=stargate-next']);
 assert.match(legacy,/name: stargate-next/);

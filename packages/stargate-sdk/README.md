@@ -1,9 +1,9 @@
-# @36node/stargate-client
+# @36node/stargate-sdk
 
 用于应用后端的 Stargate SDK。服务 API Key 不得暴露给浏览器、APP 或小程序。
 
 ```ts
-import { createStargateClient } from '@36node/stargate-client';
+import { createStargateClient } from '@36node/stargate-sdk';
 const stargate = createStargateClient({ endpoint, apiKey }); // ns 可省略，默认 null
 const customerStargate = createStargateClient({ endpoint, apiKey, ns: 'shop-customer' });
 const tokens = await customerStargate.login({ login, password });
@@ -16,8 +16,8 @@ const tokens = await customerStargate.login({ login, password });
 当前从源码构建或打包安装，尚不假设 npm 发布：
 
 ```bash
-pnpm --filter @36node/stargate-client build
-pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
+pnpm --filter @36node/stargate-sdk build
+pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 ```
 
 完整接入说明：[文档](https://36node.github.io/stargate-next/sdk.html)。

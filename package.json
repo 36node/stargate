@@ -1,18 +1,19 @@
 {
   "name": "stargate-monorepo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "build": "turbo build",
     "build:ci": "turbo build:ci",
     "dev": "turbo dev",
-    "check": "biome check apps/stargate/src apps/stargate/test apps/stargate/scripts packages/auth-sdk/src/index.ts packages/auth-sdk/test",
+    "check": "biome check apps/stargate/src apps/stargate/test apps/stargate/scripts packages/stargate-sdk/src/index.ts packages/stargate-sdk/test packages/next-stargate/src packages/next-stargate/test apps/next-example/app apps/next-example/lib",
     "test": "turbo test",
     "test:integration": "pnpm --filter stargate test:integration",
     "typecheck": "turbo typecheck",
     "db:migrate": "pnpm --filter stargate migrate",
-    "sdk:generate": "pnpm --filter stargate exec tsx scripts/openapi.ts && openapi-typescript apps/stargate/openapi.json -o packages/auth-sdk/src/openapi.ts",
+    "sdk:generate": "pnpm --filter stargate exec tsx scripts/openapi.ts && openapi-typescript apps/stargate/openapi.json -o packages/stargate-sdk/src/openapi.ts",
     "docs:build": "pnpm --filter stargate-docs build",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:next": "node scripts/test-next-example.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.8",

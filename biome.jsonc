@@ -21,7 +21,7 @@
     }
   },
   "overrides": [{
-    "includes": ["apps/stargate/test/**", "packages/auth-sdk/test/**"],
+    "includes": ["apps/stargate/test/**", "packages/stargate-sdk/test/**", "packages/next-stargate/test/**"],
     "linter": {"rules": {"style": {"noNonNullAssertion": "off"}, "suspicious": {"useAwait": "off"}}}
   }],
   "linter": {

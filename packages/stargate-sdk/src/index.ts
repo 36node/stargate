@@ -159,12 +159,3 @@ export function createStargateClient(options: StargateClientOptions) {
   });
 }
 export type StargateClient = ReturnType<typeof createStargateClient>;
-
-/** Compatibility exports for applications adopting the initial preview. */
-export {
-  createStargateClient as createAuthClient,
-  StargateApiError as AuthApiError,
-  StargateTransportError as AuthTransportError,
-};
-export type AuthClientOptions = StargateClientOptions;
-export type AuthClient = StargateClient;

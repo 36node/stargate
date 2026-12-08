@@ -12,6 +12,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  migration:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/stargate/Dockerfile
+    environment:
+      AUTH_DATABASE_URL: postgresql://auth:auth_local_only@postgres:5432/auth
+    command: [node, dist/migrate.js]
+    depends_on:
+      postgres:
+        condition: service_healthy
   stargate:
     profiles: ["app"]
     build:
@@ -24,7 +35,7 @@ services:
       AUTH_PORT: 9528
     ports: ["127.0.0.1:9528:9528"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
 volumes:
   auth_postgres_data:
