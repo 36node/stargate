@@ -6,6 +6,6 @@ group "default" {
 }
 target "auth" {
   context = "."
-  dockerfile = "apps/auth/Dockerfile"
+  dockerfile = "apps/stargate/Dockerfile"
   tags = [AUTH_TAG]
 }

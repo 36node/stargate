@@ -4,7 +4,7 @@
 
 ## 测试范围与环境
 
-验证 `apps/auth`、`packages/auth-sdk` 和 `apps/docs`。新服务通过内部 API 提供账户、密码认证与会话管理，账户空间使用可选 ns。旧 Playground、旧 Stargate Next 和旧发布脚本已退出默认 workspace，不在本报告的运行验证范围内。
+验证 `apps/stargate`、`packages/auth-sdk` 和 `apps/docs`。新服务通过内部 API 提供账户、密码认证与会话管理，账户空间使用可选 ns。旧实现、Playground 和旧发布脚本已删除，历史实现可从 Git 记录查看。以下为初始功能验证记录；目录整理后的复验记录见文末。
 
 本地环境：macOS、Node.js 24.22.2、pnpm 11.24.0、Vitest 4.1.11、Docker 29.8.2，独立 PostgreSQL 16 容器，临时数据库 `auth_test`。集成测试使用真实 HTTP 服务及已构建 SDK，没有 mock 数据库。
 
@@ -12,14 +12,14 @@
 
 | 验证 | 结果 | 证据 / 方法 |
 | --- | --- | --- |
-| 服务单元测试 | 19 / 19 通过 | `apps/auth/test/unit.test.ts` |
+| 服务单元测试 | 19 / 19 通过 | `apps/stargate/test/unit.test.ts` |
 | SDK 单元测试 | 11 / 11 通过 | `packages/auth-sdk/test/client.test.ts` |
-| HTTP + SDK + PostgreSQL 集成测试 | 26 / 26 通过 | `apps/auth/test/integration.test.ts` |
+| HTTP + SDK + PostgreSQL 集成测试 | 26 / 26 通过 | `apps/stargate/test/integration.test.ts` |
 | 类型检查 | 通过 | 服务、脚本、集成测试、SDK 均执行 TypeScript 检查 |
 | Biome 检查 | 通过 | 新服务、SDK、脚本与测试 |
 | 静态文档构建 | 通过 | 7 个页面及内部链接检查 |
 | 浏览器检查 | 通过 | 桌面页面、390px 视口无横向溢出、移动菜单、页面导航、复制按钮；未发现浏览器错误日志 |
-| Docker 镜像构建 | 通过 | `apps/auth/Dockerfile`，Node 24 Alpine |
+| Docker 镜像构建 | 通过 | `apps/stargate/Dockerfile`，Node 24 Alpine |
 | 独立 SDK 包安装与容器链路 | 通过 | 临时目录 npm 安装 tgz，调用 Docker Auth + PostgreSQL；确认非 root 容器 |
 | 锁文件安装 | 通过 | `pnpm install --frozen-lockfile` |
 | GitHub Auth CI | 通过 | Linux 上重新执行契约同步、lint、类型、测试、构建、容器及独立 SDK 验证 |
@@ -85,10 +85,10 @@ pnpm typecheck
 pnpm test
 pnpm build
 
-docker compose -p stargate-auth-test -f apps/auth/compose.test.yaml up -d --wait
+docker compose -p stargate-auth-test -f apps/stargate/compose.test.yaml up -d --wait
 AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration
 pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
-docker build -f apps/auth/Dockerfile -t stargate-auth:local .
+docker build -f apps/stargate/Dockerfile -t stargate-auth:local .
 AUTH_SMOKE_DATABASE_URL=postgresql://auth:auth_test_only@host.docker.internal:55432/auth_test bash scripts/smoke-auth-container.sh
 ```
 
@@ -142,3 +142,18 @@ CI 同时覆盖 Linux 容器，补充了本地 macOS 测试的运行平台差异
 网站标题、文档、SDK 示例统一为 Stargate。SDK 包名为 `@36node/stargate-client`，正式导出 `createStargateClient`、`StargateApiError`、`StargateTransportError`；保留初版函数与错误类的别名。默认镜像改为 `docker.io/36node/stargate:0.1.0`，默认服务与 Deployment 名称为 `stargate`。旧 Deployment 可显式配置 selectorName 和 selectorComponent，避免修改不可变 selector。
 
 首次向 `stargate/auth` 发布时，两种架构均构建成功，但 Docker Hub 因 `insufficient_scope` 拒绝推送；该运行不记为发布成功。后续采用用户指定的 `36node/stargate`。
+
+## 2026-12-08 目录整理复验
+
+新服务从 `apps/auth` 迁入 `apps/stargate`，workspace 包名改为 `stargate`，文档 workspace 改为 `stargate-docs`。删除旧 Playground、两代旧服务、旧数据库/Redis/服务/SDK 包、未使用的 TypeScript/Vitest 配置包、代码生成模板、旧发布动作与旧产品文档。当前保留服务、SDK、文档站三个 workspace。旧 PostgreSQL 导入器继续保留。
+
+- 服务源码、测试、SQL 迁移和 OpenAPI 与整理前提交 `ab14528c9cb672eaa319a4110fea794042303d66` 逐字节一致。
+- `pnpm install --frozen-lockfile`、契约生成、Biome 与类型检查通过；修正原 Biome 对 apps/stargate 的排除，确保新目录参与检查。
+- 服务单元测试 19/19、SDK 测试 11/11、真实 HTTP/PostgreSQL 集成测试 26/26，共 56/56 通过。
+- 服务、SDK 与 7 页静态文档构建通过，内部链接检查通过。
+- Helm lint 与渲染断言通过；Docker Bake 指向新 Dockerfile。
+- 从 `apps/stargate/Dockerfile` 构建镜像成功，在空库 stargate_image_test 执行迁移并重复运行成功。
+- 新构建镜像以非 root 运行；独立 npm 安装 SDK tgz 后，账户创建、登录、刷新、自助改密、退出、刷新失效、账户删除链路通过。
+- 已扫描当前工程配置与说明，构建、发布、迁移和文档入口均使用新路径；没有依赖已删除目录。
+
+初次精简构建许可时发现现有 Vitest/jsdom 仍间接依赖 bufferutil，已恢复其原有构建许可后完成上述验证。未变更数据库 schema、AUTH_* 环境变量、SDK 公共接口或现有 0.1.0 发布产物；未操作生产数据。

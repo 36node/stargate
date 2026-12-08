@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": ["ultracite/core", "ultracite/react", "ultracite/next"],
+  "extends": ["ultracite/core"],
   "assist": {
     "actions": {
       "source": {
@@ -20,39 +20,12 @@
       }
     }
   },
-  "javascript": {
-    "globals": ["Liveblocks"],
-    "parser": {
-      "unsafeParameterDecoratorsEnabled": true
-    }
-  },
-  "files": {
-    "includes": [
-      "**/*",
-      "!apps/stargate",
-      "!apps/playground/packages/ui/components/shadcn",
-      "!apps/playground/packages/ui/lib",
-      "!apps/playground/packages/ui/hooks",
-      "!packages/collaboration/config.ts",
-      "!packages/cms/basehub-types.d.ts",
-      // 排除框架自动生成的代码检查
-      "!packages/db/generated",
-      "!packages/stargate-next-sdk/src/generated.ts",
-      "!packages/stargate-next-sdk/src/openapi.ts",
-      // k6 scripts use runtime globals (__ENV/__VU) and k6 modules, not Node/Biome defaults
-      "!apps/stargate-next/load-test",
-      "!**/deploy"
-    ]
-  },
   "overrides": [{
-    "includes": ["apps/auth/test/**", "packages/auth-sdk/test/**"],
+    "includes": ["apps/stargate/test/**", "packages/auth-sdk/test/**"],
     "linter": {"rules": {"style": {"noNonNullAssertion": "off"}, "suspicious": {"useAwait": "off"}}}
   }],
   "linter": {
     "rules": {
-      "nursery": {
-        "noLeakedRender": "off"
-      },
       "performance": {
         "noBarrelFile": "off"
       }

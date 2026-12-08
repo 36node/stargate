@@ -1,8 +1,8 @@
 name: Documentation Pages
 on:
   push:
-    branches: [main, codex/internal-auth]
-    paths: ['apps/docs/**', 'apps/auth/openapi.json', '.github/workflows/pages.yml']
+    branches: [main]
+    paths: ['apps/docs/**', 'apps/stargate/openapi.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

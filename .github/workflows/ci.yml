@@ -32,7 +32,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm sdk:generate && git diff --exit-code -- apps/auth/openapi.json packages/auth-sdk/src/openapi.ts
+      - run: pnpm sdk:generate && git diff --exit-code -- apps/stargate/openapi.json packages/auth-sdk/src/openapi.ts
       - run: pnpm check
       - run: pnpm typecheck
       - run: pnpm test
@@ -41,7 +41,7 @@ jobs:
       - uses: azure/setup-helm@v4.3.0
       - run: helm lint deploy/helm/auth --set existingSecret=auth-test && node scripts/verify-auth-chart.mjs
       - run: pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
-      - run: docker build -f apps/auth/Dockerfile -t stargate-auth:ci .
+      - run: docker build -f apps/stargate/Dockerfile -t stargate-auth:ci .
       - name: Test container with independently installed SDK
         run: bash scripts/smoke-auth-container.sh
         env:

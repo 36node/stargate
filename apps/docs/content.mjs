@@ -33,7 +33,7 @@ pnpm install
 node scripts/init-auth-env.mjs`,'shell')}<p>初始化脚本生成三份独立随机密钥，不覆盖已有 <code>.env</code>。如果文件已存在，按 <code>.env.example</code> 补齐 <code>AUTH_*</code> 配置。服务默认只监听本机 <code>127.0.0.1:9528</code>。</p>
     <h2>2. 启动数据库与服务</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
-pnpm --filter auth dev`,'shell')}<p>迁移显式执行，不在服务启动时隐式改表。检查 <code>http://127.0.0.1:9528/health/ready</code> 应返回 <code>{"ok":true}</code>。</p>
+pnpm --filter stargate dev`,'shell')}<p>迁移显式执行，不在服务启动时隐式改表。检查 <code>http://127.0.0.1:9528/health/ready</code> 应返回 <code>{"ok":true}</code>。</p>
     <h2>3. 构建 SDK</h2>${code(`pnpm --filter @36node/stargate-client build
 pnpm --filter @36node/stargate-client pack --pack-destination ./artifacts
 # 在你自己的后端项目中安装生成的 tgz
@@ -55,7 +55,7 @@ const tokens = await stargate.login({
   login: account.phone!,
   password: 'a-long-user-supplied-password',
 });`)}<aside>请在应用后端执行这段代码。服务 API Key 不能打包到浏览器、APP 或小程序中。</aside>
-    <h2>5. 跑完整测试</h2>${code(`docker compose -p stargate-auth-test -f apps/auth/compose.test.yaml up -d --wait
+    <h2>5. 跑完整测试</h2>${code(`docker compose -p stargate-auth-test -f apps/stargate/compose.test.yaml up -d --wait
 pnpm build
 pnpm test
 AUTH_TEST_DATABASE_URL=postgresql://auth:auth_test_only@127.0.0.1:55432/auth_test pnpm test:integration`,'shell')}<p>集成测试会重建目标数据库的 <code>auth</code> schema，仅允许名称以 <code>_test</code> 结尾的专用测试库。不要使用业务数据库。</p>`},
@@ -128,7 +128,7 @@ try {
     <h2>认证失败限制</h2><p>默认同一空间、同一登录标识 15 分钟内累计 5 次失败后锁定；自助改密按空间和账户独立计数。计数原子更新，登录成功清除登录失败计数。应用仍应在入口实施适合自己的速率限制与风控。</p>
     <h2>密码与凭证存储</h2><p>新密码使用带随机盐的 scrypt。Refresh Key 仅保存 HMAC 摘要。旧服务导入的 legacy-md5 凭证在首次成功登录时升级到 scrypt。自助改密的新密码不得与当前密码相同。</p>
     <h2>基础数据清理</h2><p>失败计数在失败写入时小批量清除过期记录。Session、幂等记录和审计需要按部署策略定期清理，见部署页；清理不会改变有效 Session 的生命周期。</p>`},
-  {file:'deployment.html',label:'部署与迁移',eyebrow:'OPERATIONS',title:'部署、配置与数据迁移',description:'默认内部部署，显式迁移。旧服务保留作迁移参考，不再属于默认 workspace。',html:`
+  {file:'deployment.html',label:'部署与迁移',eyebrow:'OPERATIONS',title:'部署、配置与数据迁移',description:'默认内部部署，显式迁移。服务、SDK 与文档站独立组织，旧数据通过导入工具迁移。',html:`
     <h2>配置</h2><table><thead><tr><th>环境变量</th><th>含义 / 默认值</th></tr></thead><tbody><tr><td>AUTH_DATABASE_URL</td><td>必填，PostgreSQL 连接地址</td></tr><tr><td>AUTH_API_KEY</td><td>必填，内部调用凭证</td></tr><tr><td>AUTH_JWT_SECRET</td><td>必填，JWT 签名密钥</td></tr><tr><td>AUTH_CREDENTIAL_SECRET</td><td>必填，Refresh Key 与幂等摘要密钥</td></tr><tr><td>AUTH_HOST / AUTH_PORT</td><td>127.0.0.1 / 9528</td></tr><tr><td>AUTH_ACCESS_TOKEN_TTL</td><td>900 秒</td></tr><tr><td>AUTH_SESSION_TTL</td><td>604800 秒</td></tr><tr><td>AUTH_MAX_FAILURES / AUTH_LOCK_SECONDS</td><td>5 次 / 900 秒</td></tr></tbody></table><p>三份密钥必须不同，至少 32 字节。更换 JWT 密钥会使旧 Token 失效；更换凭证摘要密钥会使旧 Refresh Key 和幂等重试失效。当前版本不承诺无停机密钥轮换。</p>
     <h2>容器部署</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
@@ -137,10 +137,10 @@ docker compose --profile app up -d --build stargate`,'shell')}<p>Compose 为本�
     ${code(`AUTH_DATABASE_URL=postgresql://.../new_auth pnpm db:migrate
 AUTH_DATABASE_URL=postgresql://.../new_auth \\
 AUTH_IMPORT_DATABASE_URL=postgresql://.../old_stargate \\
-pnpm --filter auth import:legacy
+pnpm --filter stargate import:legacy
 
 # 检查 dry-run 成功后，执行相同命令并添加 --apply
-pnpm --filter auth import:legacy --apply`,'shell')}<p>最后一条命令也必须提供上述两个环境变量。导入保留 accountId、标识、时间与删除状态；旧 default 租户映射到 ns=null，其他租户 ID 原样映射。旧租户被禁用时，其账户保持禁用。旧租户设置、API Key 和 Session 不导入。目标非空时拒绝覆盖。</p>
+pnpm --filter stargate import:legacy --apply`,'shell')}<p>最后一条命令也必须提供上述两个环境变量。导入保留 accountId、标识、时间与删除状态；旧 default 租户映射到 ns=null，其他租户 ID 原样映射。旧租户被禁用时，其账户保持禁用。旧租户设置、API Key 和 Session 不导入。目标非空时拒绝覆盖。</p>
     <p>dry-run 在事务里真正执行插入和约束校验，再回滚。首次成功密码登录自动升级旧 MD5 凭证。导入器只支持本仓库 Stargate Next 的 PostgreSQL 格式，不直接支持最早版本的 MongoDB。</p>
     <h2>回滚与维护</h2><p>切换后产生的新账户与密码变更不会自动同步回旧服务。上线前保留数据库备份；若要回滚，应先冻结写入并评估增量数据，不能直接切回后丢弃新身份变化。</p>
     ${code(`DELETE FROM auth.sessions WHERE expires_at <= now();

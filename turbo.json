@@ -3,9 +3,6 @@
   "globalDependencies": [
     "**/.env.*local"
   ],
-  "globalEnv": [
-    "BUILD_STANDALONE"
-  ],
   "ui": "stream",
   "envMode": "loose",
   "tasks": {
