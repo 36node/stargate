@@ -9,13 +9,19 @@ image:
   tag: "0.3.1" # x-release-please-version
   digest: ""
   pullPolicy: IfNotPresent
-# Pre-create a Secret containing AUTH_DATABASE_URL, AUTH_API_KEY,
-# AUTH_JWT_SECRET and AUTH_CREDENTIAL_SECRET. Values never belong in this file.
+# Pre-create a Secret containing the AUTH credentials and database settings.
+# AUTH_DATABASE_URL can alternatively be composed in env using envFrom values.
 existingSecret: ""
+envFrom: []
 service:
   port: 9527
 migration:
   enabled: true
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  # Inherit shared env/envFrom; these entries apply only to the migration Job.
+  env: {}
+  envFrom: []
 resources:
   requests:
     cpu: 100m
