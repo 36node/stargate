@@ -195,6 +195,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trusted server only: assert a provider-verified identity and create session; never proxy browser input */
+        post: operations["externalLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -270,6 +287,12 @@ export interface components {
         LoginInput: {
             login: string;
             password: string;
+        };
+        ExternalLoginInput: {
+            /** @enum {string} */
+            provider: "github" | "google" | "wechat";
+            clientId: string;
+            subject: string;
         };
         RefreshInput: {
             refreshKey: string;
@@ -1537,6 +1560,105 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    externalLogin: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Omit for the default null namespace. Never a wildcard. */
+                "x-auth-ns"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalLoginInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tokens"];
+                };
             };
             /** @description Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure */
             400: {

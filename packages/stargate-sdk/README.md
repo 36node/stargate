@@ -21,3 +21,10 @@ pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 ```
 
 完整接入说明：[文档](https://36node.github.io/stargate/sdk.html)。
+
+### 已验证的第三方身份
+
+`client.externalLogin({ provider: 'github' | 'google' | 'wechat', clientId, subject })`
+返回 `Tokens`。仅供持有服务 API Key 的可信后端使用：调用前必须完成提供方授权码交换并取得稳定用户 ID，禁止透传浏览器提交的身份字段。Next.js 应用请直接使用 `@36node/next-stargate` 的 `signInWithProvider` / `handleOAuthCallback`。
+
+首次调用按 namespace、provider、clientId、subject 创建独立账号，后续调用复用账号并创建新会话，不按邮箱自动合并；停用或删除的账号不能登录。

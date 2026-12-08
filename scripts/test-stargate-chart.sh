@@ -9,7 +9,7 @@ case "$STARGATE_TEST_CONTEXT" in
 esac
 namespace="stargate-smoke-${RANDOM}-${RANDOM}"
 chart="${1:-deploy/helm/stargate}"
-version="${STARGATE_TEST_VERSION:-0.2.1}"
+version="${STARGATE_TEST_VERSION:-0.3.0}"
 kube=(kubectl --context "$STARGATE_TEST_CONTEXT" --namespace "$namespace")
 "${kube[@]}" create namespace "$namespace" >/dev/null
 cleanup() { "${kube[@]}" delete namespace "$namespace" --wait=false >/dev/null; }

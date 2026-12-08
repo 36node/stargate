@@ -11,6 +11,18 @@ import {
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import {
+  createOAuth,
+  type OAuthProvider,
+  type OAuthProviders,
+} from "./oauth.js";
+
+export {
+  type OAuthProvider,
+  type OAuthProviders,
+  StargateOAuthError,
+} from "./oauth.js";
+
 import type { StargateSession } from "./types.js";
 
 export type { StargateSession } from "./types.js";
@@ -20,6 +32,9 @@ export type NextStargateOptions = StargateClientOptions & {
   /** Separate names allow multiple applications on the same host. */
   cookieName?: string;
   loginPath?: string;
+  providers?: OAuthProviders;
+  /** Mount a GET handler at this path followed by /[provider]. */
+  oauthCallbackPath?: string;
 };
 
 export class StargateOriginError extends Error {
@@ -99,6 +114,36 @@ export function createNextStargate(options: NextStargateOptions) {
     sameSite: "lax" as const,
     path: "/",
   };
+
+  const callbackPath = options.oauthCallbackPath ?? "/api/auth/callback";
+  const oauth = createOAuth({
+    origin: origin.origin,
+    apiKey: options.apiKey,
+    ns: options.ns,
+    cookieName,
+    providers: options.providers,
+    callbackPath,
+    fetch: fetchImpl,
+    timeoutMs: options.timeoutMs ?? 10_000,
+  });
+
+  async function signInWithProvider(provider: OAuthProvider): Promise<never> {
+    await assertOrigin();
+    redirect(await oauth.start(provider));
+  }
+
+  async function handleOAuthCallback(
+    provider: OAuthProvider,
+    request: Request
+  ): Promise<StargateSession> {
+    const identity = await oauth.complete(provider, request);
+    const tokens = await client.externalLogin(identity);
+    (await cookies()).set(cookieName, tokens.refreshKey, {
+      ...cookieOptions,
+      expires: new Date(tokens.refreshExpiresAt),
+    });
+    return publicSession(tokens);
+  }
 
   async function assertOrigin() {
     if ((await headers()).get("origin") !== origin.origin) {
@@ -181,6 +226,8 @@ export function createNextStargate(options: NextStargateOptions) {
     getSession,
     requireSession,
     signIn,
+    signInWithProvider,
+    handleOAuthCallback,
     signOut,
     changePassword,
   });

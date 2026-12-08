@@ -1,6 +1,6 @@
 {
   "name": "@36node/stargate-sdk",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "description": "Server-side client for the internal Stargate service",
   "license": "MIT",

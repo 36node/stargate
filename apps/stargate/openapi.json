@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Stargate — internal API",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "description": "Server-to-server authentication primitives. Registration, CAPTCHA, business authorization and UI belong to the consuming application. All business operations require x-api-key. ns is fixed by the server-side SDK."
   },
   "paths": {
@@ -1688,6 +1688,133 @@
           }
         }
       }
+    },
+    "/v1/auth/external": {
+      "post": {
+        "operationId": "externalLogin",
+        "summary": "Trusted server only: assert a provider-verified identity and create session; never proxy browser input",
+        "security": [
+          {
+            "serviceKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-auth-ns",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+            },
+            "description": "Omit for the default null namespace. Never a wildcard."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Typed error; status distinguishes invalid input, credentials, missing account, conflict, lockout or internal failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalLoginInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2060,6 +2187,36 @@
         "required": [
           "login",
           "password"
+        ],
+        "additionalProperties": false
+      },
+      "ExternalLoginInput": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github",
+              "google",
+              "wechat"
+            ]
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "provider",
+          "clientId",
+          "subject"
         ],
         "additionalProperties": false
       },

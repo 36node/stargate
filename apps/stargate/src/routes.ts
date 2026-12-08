@@ -40,6 +40,7 @@ type Route = {
   status: number;
   run: (request: Request) => Promise<unknown>;
 };
+const EXTERNAL_LOGIN = /^\/v1\/auth\/external$/;
 const ROUTE_0 = /^\/v1\/auth\/login$/;
 const ROUTE_1 = /^\/v1\/auth\/refresh$/;
 const ROUTE_2 = /^\/v1\/auth\/logout$/;
@@ -51,6 +52,14 @@ const ROUTE_7 = /^\/v1\/accounts\/([^/]+)\/password$/;
 const ROUTE_8 = /^\/v1\/accounts\/([^/]+)\/sessions$/;
 export function routes(service: AuthService): Route[] {
   return [
+    {
+      method: "POST",
+      path: EXTERNAL_LOGIN,
+      name: "login.external",
+      status: 200,
+      run: async ({ ctx, req }) =>
+        service.externalLogin(ctx, await jsonBody(req)),
+    },
     {
       method: "POST",
       path: ROUTE_0,

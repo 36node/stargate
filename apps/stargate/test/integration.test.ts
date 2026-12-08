@@ -81,6 +81,7 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
   it("requires service authentication on every business operation", async () => {
     const routes = [
       ["POST", "/v1/auth/login"],
+      ["POST", "/v1/auth/external"],
       ["POST", "/v1/auth/refresh"],
       ["POST", "/v1/auth/logout"],
       ["POST", "/v1/auth/password"],
@@ -579,7 +580,7 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
         op: op as { security: Record<string, unknown>[] },
       }))
     );
-    expect(operations).toHaveLength(15);
+    expect(operations).toHaveLength(16);
     for (const { op } of operations.filter(
       (x) => !x.path.startsWith("/health/")
     )) {
@@ -675,4 +676,56 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
     );
     await pool.query("DROP TABLE public.accounts,public.tenants");
   }, 30_000);
+});
+
+describe("verified external identities", () => {
+  it("reuses one account under concurrent login and isolates provider, client and namespace", async () => {
+    const input = {
+      provider: "github" as const,
+      clientId: "app",
+      subject: unique(),
+    };
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => client().externalLogin(input))
+    );
+    expect(new Set(results.map((v) => v.accountId)).size).toBe(1);
+    expect(new Set(results.map((v) => v.sessionId)).size).toBe(4);
+    const first = results[0]!;
+    expect(
+      (await client().refresh({ refreshKey: first.refreshKey })).accountId
+    ).toBe(first.accountId);
+    const others = await Promise.all([
+      client("other").externalLogin(input),
+      client().externalLogin({ ...input, clientId: "other" }),
+      client().externalLogin({ ...input, provider: "google" }),
+      client().externalLogin({ ...input, provider: "wechat" }),
+    ]);
+    expect(new Set([first, ...others].map((v) => v.accountId)).size).toBe(5);
+    await client().accounts.update(first.accountId, { active: false });
+    await expect(client().externalLogin(input)).rejects.toMatchObject({
+      code: "LOGIN_INVALID",
+    });
+    await expect(
+      client().refresh({ refreshKey: first.refreshKey })
+    ).rejects.toMatchObject({ code: "REFRESH_INVALID" });
+    await client().accounts.delete(first.accountId);
+    await expect(client().externalLogin(input)).rejects.toMatchObject({
+      code: "ACCOUNT_NOT_FOUND",
+    });
+  });
+
+  it("rejects arbitrary providers and browser-supplied account IDs", async () => {
+    for (const input of [
+      { provider: "unknown", clientId: "app", subject: "123" },
+      { provider: "github", clientId: "app", subject: "" },
+      {
+        provider: "github",
+        clientId: "app",
+        subject: "123",
+        accountId: "victim",
+      },
+    ]) {
+      expect((await raw("/v1/auth/external", "POST", input)).status).toBe(400);
+    }
+  });
 });

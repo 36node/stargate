@@ -31,3 +31,11 @@ export async function signOutAction() {
   await stargate().signOut();
   redirect("/login");
 }
+
+export async function socialSignInAction(form: FormData) {
+  const provider = form.get("provider");
+  if (provider !== "github" && provider !== "google" && provider !== "wechat") {
+    redirect("/login?error=oauth");
+  }
+  await stargate().signInWithProvider(provider);
+}

@@ -48,3 +48,18 @@ AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_tes
 ```
 
 测试自动启动独立端口的 Stargate 和 Next 生产服务，验证登录、RSC、跨站请求拒绝、空间隔离、改密、撤销、停用、删除与故障处理；进程结束时自动停止。只接受名称以 _test 结尾的数据库。
+
+## 第三方登录
+
+可选配置如下；每一组 ID 和 Secret 都存在时才显示对应登录按钮：
+
+```sh
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+WECHAT_CLIENT_ID=
+WECHAT_CLIENT_SECRET=
+```
+
+微信使用网站应用 AppID / AppSecret。回调分别是 `${APP_ORIGIN}/api/auth/callback/github`、`/google`、`/wechat`，需在提供方后台配置。首次授权自动创建账号，无需预先创建密码账户；不同提供方不会按邮箱自动合并。详情见 [next-stargate 接入文档](../../packages/next-stargate/README.md#githubgoogle微信登录)。真实授权验收需要已配置的应用凭证；仓库测试模拟提供方接口，并使用真实 PostgreSQL 检查身份映射与会话。

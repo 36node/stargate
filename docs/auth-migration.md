@@ -45,9 +45,9 @@ pnpm --filter stargate import:legacy --apply
 正式发布的 Stargate 镜像包含 SQL 迁移和编译后的 CLI，不依赖宿主机 Node、pnpm 或 tsx：
 
 ```sh
-docker run --rm --env-file auth-migration.env docker.io/36node/stargate:0.2.1 node dist/migrate.js
+docker run --rm --env-file auth-migration.env docker.io/36node/stargate:0.3.0 node dist/migrate.js
 # 旧数据导入：默认 dry-run，确认后添加 --apply
-docker run --rm --env-file auth-import.env docker.io/36node/stargate:0.2.1 node dist/import-legacy.js
+docker run --rm --env-file auth-import.env docker.io/36node/stargate:0.3.0 node dist/import-legacy.js
 ```
 
 建表只需要 AUTH_DATABASE_URL。导入额外需要 AUTH_IMPORT_DATABASE_URL。业务服务需要 AUTH_DATABASE_URL 与三个独立认证密钥。Secret 文件由部署环境维护，不应提交源码。

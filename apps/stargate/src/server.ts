@@ -84,6 +84,7 @@ async function health(pool: Pool, path: string) {
   }
   try {
     await pool.query("SELECT 1 FROM auth.accounts LIMIT 1");
+    await pool.query("SELECT 1 FROM auth.external_identities LIMIT 1");
     return { status: 200, body: { ok: true } };
   } catch {
     return { status: 503, body: { ok: false } };

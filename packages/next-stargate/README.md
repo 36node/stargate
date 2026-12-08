@@ -93,3 +93,80 @@ export function ClientView() {
 React Context 仅用于展示。应用的权限、角色、资料和接口授权由自身业务层管理。浏览器不要导入包的服务端主入口。当前实现面向 Node.js runtime，不作为 Edge Middleware 使用。
 
 可运行示例：[apps/next-example](../../apps/next-example)。
+
+## GitHub、Google、微信登录
+
+在 **Next 应用服务端** 配置需要的登录提供方：
+
+```ts
+export const stargate = createNextStargate({
+  endpoint: process.env.STARGATE_ENDPOINT!,
+  apiKey: process.env.STARGATE_API_KEY!,
+  origin: process.env.APP_ORIGIN!,
+  ns: 'shop-customer',
+  providers: {
+    github: { clientId: process.env.GITHUB_CLIENT_ID!, clientSecret: process.env.GITHUB_CLIENT_SECRET! },
+    google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! },
+    wechat: { clientId: process.env.WECHAT_CLIENT_ID!, clientSecret: process.env.WECHAT_CLIENT_SECRET! },
+  },
+  // 可省略；如修改，下面 Route Handler 也必须挂载到对应路径。
+  oauthCallbackPath: '/api/auth/callback',
+});
+```
+
+仅添加需要的 provider。`wechat.clientId` 对应微信开放平台**网站应用**的 AppID，`clientSecret` 对应 AppSecret；此入口使用 `snsapi_login` 扫码登录，不包含公众号内网页授权或小程序登录。
+
+在各提供方后台登记应用的公开回调地址：
+
+| 提供方 | 回调 URL |
+| --- | --- |
+| GitHub | `https://你的域名/api/auth/callback/github` |
+| Google | `https://你的域名/api/auth/callback/google` |
+| 微信 | `https://你的域名/api/auth/callback/wechat`（开放平台配置对应授权回调域） |
+
+从 Server Action 发起登录，SDK 检查请求 Origin 并跳转到提供方：
+
+```ts
+'use server';
+import { stargate } from '@/lib/stargate';
+export async function githubSignIn() {
+  await stargate.signInWithProvider('github'); // google / wechat 同理
+}
+```
+
+接收回调并写入现有 Stargate 会话 Cookie：
+
+```ts
+// app/api/auth/callback/[provider]/route.ts
+import { StargateOAuthError } from '@36node/next-stargate';
+import { stargate } from '@/lib/stargate';
+
+export const runtime = 'nodejs';
+export async function GET(request: Request, context: {
+  params: Promise<{ provider: string }>;
+}) {
+  const { provider } = await context.params;
+  if (provider !== 'github' && provider !== 'google' && provider !== 'wechat') {
+    return new Response('Not found', { status: 404 });
+  }
+  let location = '/dashboard';
+  try {
+    await stargate.handleOAuthCallback(provider, request);
+  } catch (error) {
+    if (!(error instanceof StargateOAuthError)) throw error;
+    location = '/login?error=oauth';
+  }
+  return new Response(null, {
+    status: 303,
+    headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+  });
+}
+```
+
+回调 GET 不要求 Origin 头，而是验证绑定当前浏览器、provider、clientId、回调地址和 namespace 的签名 Cookie 与随机 state，10 分钟过期，处理后清除。GitHub、Google 另使用 S256 PKCE。相同浏览器对同一 provider 再次发起登录会替换先前尝试。多实例须使用相同 API Key 与配置；轮换 API Key 会使尚未完成的尝试失效。反向代理需要让传入 Request URL 的 origin 与 APP_ORIGIN 一致。
+
+首次登录自动创建独立 Stargate 账号，之后按 `(ns, provider, clientId, subject)` 返回同一账号。subject 使用 GitHub 数字 ID、Google sub、微信 AppID 内的 openid，不使用可修改昵称、邮箱或有时缺失的 unionid；不同 provider 或 clientId 不自动合并账号。停用或删除后的身份不能通过再次登录恢复。退出、会话撤销和 `useSession()` 与密码登录相同；不保存第三方 access token。
+
+**服务信任边界：** 新增的 SDK `externalLogin` / `POST /v1/auth/external` 是受 `x-api-key` 保护的服务间接口，接受已经由可信服务验证的身份声明。不得将浏览器提供的 provider/subject 直接转发给它；Next 封装只在服务端完成 code 交换并取得平台身份后调用。现有服务 API Key 拥有账号管理权限，应只交给可信服务。账号绑定、资料同步和跨应用 UnionID 合并不包含在本接口中。
+
+协议参考：[GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)、[Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)、[微信网站应用登录](https://developers.weixin.qq.com/doc/oplatform/Website_App/WeChat_Login/Wechat_Login.html)。

@@ -104,3 +104,10 @@ export function pagination(query: URLSearchParams) {
     offset: read("offset", 0, 1_000_000),
   };
 }
+
+/** Trusted server assertion: never accept these fields directly from a browser. */
+export const externalLogin = z.strictObject({
+  provider: z.enum(["github", "google", "wechat"]),
+  clientId: z.string().min(1).max(256),
+  subject: z.string().min(1).max(256),
+});

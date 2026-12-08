@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createNextStargate } from "@36node/next-stargate";
+import { createNextStargate, type OAuthProviders } from "@36node/next-stargate";
 
 function required(name: string) {
   const value = process.env[name];
@@ -17,5 +17,22 @@ export function stargate() {
     apiKey: required("STARGATE_API_KEY"),
     origin: required("APP_ORIGIN"),
     ns: process.env.STARGATE_NS || null,
+    providers: oauthProviders(),
   });
+}
+
+export function oauthProviders(): OAuthProviders {
+  const providers: OAuthProviders = {};
+  for (const [provider, prefix] of [
+    ["github", "GITHUB"],
+    ["google", "GOOGLE"],
+    ["wechat", "WECHAT"],
+  ] as const) {
+    const clientId = process.env[`${prefix}_CLIENT_ID`];
+    const clientSecret = process.env[`${prefix}_CLIENT_SECRET`];
+    if (clientId && clientSecret) {
+      providers[provider] = { clientId, clientSecret };
+    }
+  }
+  return providers;
 }

@@ -11,6 +11,7 @@ import {
   batch as batchSchema,
   changePassword as changePasswordSchema,
   createAccount as createAccountSchema,
+  externalLogin as externalLoginSchema,
   login as loginSchema,
   parse,
   patchAccount as patchAccountSchema,
@@ -339,6 +340,70 @@ export class AuthService {
       }
       throw error;
     }
+  }
+  /** Caller must verify OAuth with the provider before asserting this identity. */
+  externalLogin(ctx: Context, raw: unknown) {
+    const input = parse(externalLoginSchema, raw);
+    return transaction(this.pool, async (db) => {
+      const identity = [
+        ctx.ns ?? "",
+        input.provider,
+        input.clientId,
+        input.subject,
+      ];
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+        JSON.stringify(["external", ...identity]),
+      ]);
+      const found = await db.query(
+        "SELECT account_id FROM auth.external_identities WHERE ns_key=$1 AND provider=$2 AND client_id=$3 AND subject=$4",
+        identity
+      );
+      let accountId: string;
+      if (found.rows[0]) {
+        const account = await this.account(
+          db,
+          ctx,
+          found.rows[0].account_id,
+          true
+        );
+        if (!account.active) {
+          return fail("LOGIN_INVALID", 401);
+        }
+        accountId = account.id;
+      } else {
+        accountId = randomUUID();
+        // Generated identifier and unknowable password preserve existing account invariants.
+        // Never link identities by email or by an editable provider username.
+        await db.query(
+          "INSERT INTO auth.accounts(id,ns,username,password_hash,password_algorithm) VALUES($1,$2,$3,$4,'scrypt')",
+          [
+            accountId,
+            ctx.ns,
+            `oauth_${accountId}`,
+            await hashPassword(randomBytes(32).toString("hex")),
+          ]
+        );
+        await db.query(
+          "INSERT INTO auth.external_identities(ns_key,provider,client_id,subject,account_id) VALUES($1,$2,$3,$4,$5)",
+          [...identity, accountId]
+        );
+        await this.audit(db, ctx, "account.created", accountId);
+      }
+      const refreshKey = randomBytes(32).toString("base64url");
+      const sessionId = randomUUID();
+      const expiry = new Date(Date.now() + this.config.sessionTtl * 1000);
+      await db.query(
+        "INSERT INTO auth.sessions(id,account_id,refresh_hash,expires_at) VALUES($1,$2,$3,$4)",
+        [
+          sessionId,
+          accountId,
+          digest(this.config.credentialSecret, refreshKey),
+          expiry,
+        ]
+      );
+      await this.audit(db, ctx, "session.external", accountId, sessionId);
+      return this.tokens(ctx, accountId, sessionId, refreshKey, expiry);
+    });
   }
   refresh(ctx: Context, raw: unknown) {
     const { refreshKey } = parse(refreshSchema, raw);

@@ -1,14 +1,14 @@
 # Stargate Helm chart
 
-OCI 仓库：`oci://registry-1.docker.io/36node/stargate-chart`。镜像：`docker.io/36node/stargate:0.2.1`。可通过 `helm pull` 下载固定版本；本地源码位于 deploy/helm/stargate。
+OCI 仓库：`oci://registry-1.docker.io/36node/stargate-chart`。镜像：`docker.io/36node/stargate:0.3.0`。可通过 `helm pull` 下载固定版本；本地源码位于 deploy/helm/stargate。
 
 需要外部 PostgreSQL 和预先创建的 Secret（AUTH_DATABASE_URL、AUTH_API_KEY、AUTH_JWT_SECRET、AUTH_CREDENTIAL_SECRET）。三个认证密钥必须不同且至少 32 字节。
 
 ```sh
 helm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \
-  --version 0.2.1 \
+  --version 0.3.0 \
   --set existingSecret=stargate-auth \
-  --set image.tag=0.2.1 \
+  --set image.tag=0.3.0 \
   --wait --wait-for-jobs --timeout 5m
 ```
 

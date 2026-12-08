@@ -6,6 +6,7 @@ import {
   batch,
   changePassword,
   createAccount,
+  externalLogin,
   login,
   patchAccount,
   refresh,
@@ -57,6 +58,7 @@ for (const [name, schema] of Object.entries({
   CreateAccountInput: createAccount,
   PatchAccountInput: patchAccount,
   LoginInput: login,
+  ExternalLoginInput: externalLogin,
   RefreshInput: refresh,
   ChangePasswordInput: changePassword,
   ResetPasswordInput: resetPassword,
@@ -294,11 +296,20 @@ operation(
     },
   ]
 );
+operation(
+  "post",
+  "/v1/auth/external",
+  "externalLogin",
+  "Trusted server only: assert a provider-verified identity and create session; never proxy browser input",
+  ref("Tokens"),
+  200,
+  "ExternalLoginInput"
+);
 const spec = {
   openapi: "3.1.0",
   info: {
     title: "Stargate — internal API",
-    version: "0.2.1",
+    version: "0.3.0",
     description:
       "Server-to-server authentication primitives. Registration, CAPTCHA, business authorization and UI belong to the consuming application. All business operations require x-api-key. ns is fixed by the server-side SDK.",
   },

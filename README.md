@@ -1,63 +1,218 @@
+<div align="center">
+
 # Stargate
 
-供应用后端调用的统一认证服务，提供账户、密码认证和会话管理。
+### 多种登录方式，一套账户与会话。
 
-- **账户空间**：可选 `ns` 字符串，不传或传 `null` 使用默认空间；同一手机号可在不同空间注册。
-- **服务端 SDK**：初始化时固定地址、服务凭证和账户空间。
-- **PostgreSQL**：保存账户、会话、幂等记录和认证失败计数，无需 Redis。
-- **内部服务**：所有业务接口都需要服务 API Key；客户端通过应用自己的后端访问。
+可自主部署的认证服务，为应用后端提供账户、密码登录与会话管理。<br>
+GitHub · Google · 微信统一登录，由 next-stargate 接入。<br>
+TypeScript SDK · Next.js 接入 · PostgreSQL · Docker / Helm
 
-注册流程、短信、人机验证、用户资料、组织与业务权限由应用负责。
+[快速开始](#快速开始) · [微信登录接入](#快速接入微信登录) · [使用文档](https://36node.github.io/stargate/) · [Next.js 示例](apps/next-example/README.md) · [OpenAPI](apps/stargate/openapi.json)
 
-[使用文档](https://36node.github.io/stargate/) · [OpenAPI](apps/stargate/openapi.json) · [测试报告](docs/stargate-0.2-test-report.md)
+</div>
+
+---
+
+从密码登录到 GitHub、Google、微信，每个新应用都需要一套登录体验。Stargate 将账户与会话管理集中到你自己的服务中，`next-stargate` 为 Next.js 提供密码与第三方登录接入能力。账户与会话数据保存在你自己的 PostgreSQL 中，登录界面和业务流程由你决定。
+
+## 为什么用 Stargate
+
+- **统一接入 GitHub、Google、微信登录。** `next-stargate` 处理第三方授权与会话，让 Next.js 应用直接提供用户熟悉的登录方式。
+- **多个应用，一套认证服务。** 用账户空间组织不同应用的账户，同一手机号可以在不同空间独立注册；也可以让应用使用同一空间的账户。
+- **部署只需服务 + PostgreSQL。** 账户、会话、幂等记录和认证失败计数都存入 PostgreSQL，无需额外维护 Redis。提供 Docker 镜像与 Helm Chart。
+- **从登录到会话管理都有接口。** 创建账户、密码登录、刷新、退出、改密、重置密码和撤销会话，通过服务端 SDK 调用；类型由 OpenAPI 生成。
+- **Next.js 可以直接接入。** 提供 HttpOnly Cookie 会话、Server Actions、受保护的 Server Components 和 React `useSession`，附带可运行示例。
+- **核心行为可以验证。** 仓库包含真实 HTTP、SDK、PostgreSQL 集成测试，以及 Next.js 接入验收脚本。查看 [测试报告](docs/stargate-0.2-test-report.md)。
+
+## 接入是什么样的
+
+### 快速接入微信登录
+
+以 Next.js App Router 的**网站微信扫码登录**为例。准备可访问的 Stargate 服务，以及微信开放平台网站应用的 AppID、AppSecret；在微信后台配置网站的授权回调域。下面使用的回调地址为 `https://你的域名/api/auth/callback/wechat`。
+
+**1. 安装并配置**
+
+```sh
+pnpm add @36node/next-stargate @36node/stargate-sdk
+```
+
+在 Next.js 应用的 `.env.local` 中设置：
+
+```dotenv
+STARGATE_ENDPOINT=http://127.0.0.1:9528
+STARGATE_API_KEY=你的服务APIKey
+APP_ORIGIN=https://你的域名
+WECHAT_CLIENT_ID=你的网站应用AppID
+WECHAT_CLIENT_SECRET=你的网站应用AppSecret
+```
+
+密钥仅保存在服务端。`APP_ORIGIN` 填写用户实际访问的协议与域名。
+
+```ts
+// lib/stargate.ts
+import 'server-only';
+import { createNextStargate } from '@36node/next-stargate';
+
+export const stargate = createNextStargate({
+  endpoint: process.env.STARGATE_ENDPOINT!,
+  apiKey: process.env.STARGATE_API_KEY!,
+  origin: process.env.APP_ORIGIN!,
+  ns: 'my-app',
+  providers: {
+    wechat: {
+      clientId: process.env.WECHAT_CLIENT_ID!,
+      clientSecret: process.env.WECHAT_CLIENT_SECRET!,
+    },
+  },
+});
+```
+
+**2. 添加登录按钮**
+
+```tsx
+// app/login/page.tsx
+import { stargate } from '@/lib/stargate';
+
+export default function Login() {
+  async function signIn() {
+    'use server';
+    await stargate.signInWithProvider('wechat');
+  }
+
+  return <form action={signIn}><button type="submit">微信登录</button></form>;
+}
+```
+
+**3. 接收微信回调**
+
+```ts
+// app/api/auth/callback/wechat/route.ts
+import { StargateOAuthError } from '@36node/next-stargate';
+import { stargate } from '@/lib/stargate';
+
+export const runtime = 'nodejs';
+
+export async function GET(request: Request) {
+  let location = '/dashboard';
+  try {
+    await stargate.handleOAuthCallback('wechat', request);
+  } catch (error) {
+    if (!(error instanceof StargateOAuthError)) throw error;
+    location = '/login'; // 取消授权或授权过期时重新登录
+  }
+  return new Response(null, {
+    status: 303,
+    headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+  });
+}
+```
+
+用户点击按钮、扫码授权后，首次登录自动创建账号并建立会话，随后进入 `/dashboard`。在该页面调用 `stargate.requireSession()` 即可获取当前登录身份，示例见下文。
+
+此示例适用于网站扫码登录。GitHub、Google 的配置和完整示例见 [Next.js 接入文档](packages/next-stargate/README.md#githubgoogle微信登录)。
+
+### 密码登录与会话管理
+
+在你的应用后端创建一个客户端，即可创建账户、登录和管理会话：
+
+```ts
+import { createStargateClient } from '@36node/stargate-sdk';
+
+const auth = createStargateClient({
+  endpoint: process.env.AUTH_ENDPOINT!,
+  apiKey: process.env.AUTH_API_KEY!,
+  ns: 'my-app',
+});
+
+// 创建账户：用户名、手机号、邮箱至少提供一种
+const account = await auth.accounts.create({
+  username: 'alice',
+  password: 'a-local-example-password',
+});
+
+// 密码登录，获取 Access Token 和 Refresh Key
+const tokens = await auth.login({
+  login: 'alice',
+  password: 'a-local-example-password',
+});
+
+// 撤销这个账户的所有会话
+await auth.sessions.revoke(account.id);
+```
+
+使用 Next.js？配置好 [接入实例](packages/next-stargate/README.md) 后，页面可以这样要求登录：
+
+```tsx
+import { stargate } from '@/lib/stargate';
+
+export default async function Dashboard() {
+  const session = await stargate.requireSession();
+  return <p>你好，{session.accountId}</p>;
+}
+```
+
+## 它在你的系统中做什么
+
+```mermaid
+flowchart LR
+  Client["浏览器 / App / 小程序"] --> App["你的应用后端"]
+  App -->|"SDK / HTTP · 服务 API Key"| Stargate["Stargate"]
+  Stargate --> DB[(PostgreSQL)]
+```
+
+| Stargate 负责 | 你的应用负责 |
+| --- | --- |
+| 账户与登录标识、密码认证 | 注册流程、短信、人机验证 |
+| Token 签发、刷新与会话撤销 | 登录界面、用户资料 |
+| 账户空间、认证失败计数 | 组织、角色与业务权限 |
+
+适合希望自行管理认证数据、让多个应用复用账户与会话能力的团队。Stargate 部署在内部网络，所有业务接口都需要服务 API Key；浏览器、App 和小程序通过应用后端访问。
+
+> 账户空间用于数据分组，不是应用间的访问授权边界。持有服务 API Key 的后端属于同一信任域；不互信的应用应独立部署。
 
 ## 快速开始
 
-Node.js 24、pnpm 11.24.0、Docker（或 PostgreSQL 16）。
+### 1. 启动认证服务
 
-根目录 `docker-compose.yaml` 为开发者提供独立的本地环境。已有公共 PostgreSQL 时，直接配置 `AUTH_DATABASE_URL` 并跳过 Compose 启动步骤；测试另建以 `_test` 结尾的数据库。
+准备 Node.js 24、pnpm 11.24.0 和 Docker，在仓库根目录执行：
 
 ```bash
 pnpm install
 node scripts/init-auth-env.mjs
-# 已有 .env 时脚本拒绝覆盖；请按 .env.example 补齐 AUTH_* 配置。
 docker compose up -d --wait postgres
 pnpm db:migrate
 pnpm --filter stargate dev
 ```
 
-默认监听 `127.0.0.1:9528`。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。生产环境应通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。
-
-```ts
-import { createStargateClient } from '@36node/stargate-sdk';
-
-const stargate = createStargateClient({
-  endpoint: process.env.AUTH_ENDPOINT!,
-  apiKey: process.env.AUTH_API_KEY!,
-  // ns: 'shop-customer', // 可选，不传默认 null
-});
-
-const account = await stargate.accounts.create({
-  phone: '13800000000',
-  password,
-  idempotencyKey: registrationOperationId,
-});
-const tokens = await stargate.login({ login: account.phone!, password });
-```
-
-SDK 与 Next.js 接入包通过 npm 发布：
+服务默认运行在 `http://127.0.0.1:9528`。检查是否就绪：
 
 ```bash
-pnpm add @36node/stargate-sdk @36node/next-stargate
+curl http://127.0.0.1:9528/health/ready
 ```
 
-源码构建与打包：
+已有 `.env` 时，初始化脚本会拒绝覆盖，请按 [.env.example](.env.example) 补齐 `AUTH_*` 配置。已有 PostgreSQL 16 时，可直接配置 `AUTH_DATABASE_URL`，跳过 Compose 启动步骤。
+
+### 2. 在应用后端安装 SDK
 
 ```bash
-pnpm --filter @36node/stargate-sdk build
-pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
-# 在调用方后端项目中安装 artifacts 下的 tgz 文件。
+pnpm add @36node/stargate-sdk
+# Next.js 应用额外安装：
+pnpm add @36node/next-stargate
 ```
+
+在应用后端设置 `AUTH_ENDPOINT=http://127.0.0.1:9528`，并将 `AUTH_API_KEY` 配置为服务端 `.env` 中的同名值，即可使用上面的 SDK 示例。API Key 仅保存在后端。
+
+继续阅读 [SDK 接入文档](https://36node.github.io/stargate/sdk.html)，或运行 [Next.js 示例](apps/next-example/README.md)。
+
+### 3. 部署到自己的环境
+
+```sh
+docker pull 36node/stargate:0.3.0
+helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.3.0
+```
+
+生产环境通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。详见 [Helm 部署说明](deploy/helm/stargate/README.md)。
 
 ## 目录
 
@@ -68,8 +223,6 @@ pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 | `packages/next-stargate` | Next.js Cookie 会话与 React 接入包 |
 | `apps/next-example` | 可运行的 Next.js 接入示例 |
 | `apps/docs` | 静态文档站，可构建到 GitHub Pages |
-
-旧实现、Playground 与旧发布流程已从当前目录删除。历史源码可从 [重构前提交](https://github.com/36node/stargate/tree/becca3d0c86d7a05b2f4710820d90be62004d17c) 查看；旧 PostgreSQL 导入工具仍随新服务提供。
 
 ## 开发与验证
 
@@ -94,7 +247,9 @@ pnpm docs:build          # apps/docs/dist；构建时校验本地链接
 docker compose --profile app up -d --build stargate
 ```
 
-## 账户空间与凭证
+## 账户空间与会话约定
+
+`ns` 是可选字符串，不传或传 `null` 使用默认空间。服务端 SDK 初始化时固定地址、服务凭证和账户空间。
 
 `ns` 是数据分组，不是调用方的访问授权。当前所有持有服务 API Key 的后端属于同一信任域，能够选择任意空间。不互信的应用应独立部署。应用不能直接透传终端用户提供的 ns。
 
@@ -106,11 +261,17 @@ Access Token 默认 15 分钟有效，Session 默认 7 天。刷新不延长会�
 
 详见 [迁移说明](docs/auth-migration.md)。导入器支持本仓库旧 Stargate Next 的 PostgreSQL 数据，保留账户 ID，`default` 租户映射为 `ns=null`；旧 Session、租户设置和 API Key 不迁移。最早版本 MongoDB 需要先完成独立的数据转换。
 
-## 发行产物
+## 参与开发
 
-```sh
-docker pull 36node/stargate:0.2.1
-helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.2.1
+欢迎通过 [Issue](https://github.com/36node/stargate/issues) 分享接入场景、报告问题或讨论功能，也欢迎提交 PR。修改 API 后请运行 `pnpm sdk:generate`，并按上面的开发命令完成相应验证。
+
+<details>
+<summary>从源码构建并打包 SDK</summary>
+
+```bash
+pnpm --filter @36node/stargate-sdk build
+pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
+# 在调用方后端项目中安装 artifacts 下的 tgz 文件。
 ```
 
-[Helm 部署说明](deploy/helm/stargate/README.md) · [Next.js 接入](packages/next-stargate/README.md) · [Next.js 示例](apps/next-example/README.md)。
+</details>

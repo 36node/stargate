@@ -139,6 +139,9 @@ export function createStargateClient(options: StargateClientOptions) {
     }),
     login: (input: { login: string; password: string }) =>
       request<Tokens>("POST", "/v1/auth/login", input),
+    /** Trusted server only. Verify the provider authorization code before calling. */
+    externalLogin: (input: components["schemas"]["ExternalLoginInput"]) =>
+      request<Tokens>("POST", "/v1/auth/external", input),
     refresh: (input: { refreshKey: string }) =>
       request<Tokens>("POST", "/v1/auth/refresh", input),
     logout: (accessToken: string) =>
