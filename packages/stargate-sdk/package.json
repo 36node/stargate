@@ -1,6 +1,6 @@
 {
   "name": "@36node/stargate-sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Server-side client for the internal Stargate service",
   "license": "MIT",
@@ -35,7 +35,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/36node/stargate-next.git",
+    "url": "git+https://github.com/36node/stargate.git",
     "directory": "packages/stargate-sdk"
   }
 }

@@ -5,7 +5,7 @@ on:
       version:
         description: Version matching Stargate and packages (immutable)
         required: true
-        default: "0.2.0"
+        default: "0.2.1"
 permissions:
   contents: write
 concurrency:
@@ -84,7 +84,7 @@ jobs:
             docker.io/36node/stargate:${{ inputs.version }}
             docker.io/36node/stargate:sha-${{ github.sha }}
           labels: |
-            org.opencontainers.image.source=https://github.com/36node/stargate-next
+            org.opencontainers.image.source=https://github.com/36node/stargate
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ inputs.version }}
       - name: Publish Helm OCI chart

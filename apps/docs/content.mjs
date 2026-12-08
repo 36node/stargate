@@ -25,10 +25,10 @@ const stargate = createStargateClient({
 
 const tokens = await stargate.login({ login, password });`)}
     <aside><strong>接入应用后端。</strong> 注册资格、短信验证码、邀请流程、用户资料和业务权限属于应用。Stargate 只提供账户、密码认证与会话原语。</aside>
-    <p class="muted">当前为 0.2.0 重构版本。SDK 可通过 npm 安装，也可从源码构建。</p>`},
+    <p class="muted">当前为 0.2.1 重构版本。SDK 可通过 npm 安装，也可从源码构建。</p>`},
   {file:'quickstart.html',label:'快速开始',eyebrow:'GET STARTED',title:'本地跑通第一条认证链路',description:'只需要 Node.js 24、pnpm 11 和 PostgreSQL 16。不需要 Redis，也不需要租户初始化。',html:`
-    <h2>1. 安装与配置</h2>${code(`git clone --branch ${sourceRef} https://github.com/36node/stargate-next.git
-cd stargate-next
+    <h2>1. 安装与配置</h2>${code(`git clone --branch ${sourceRef} https://github.com/36node/stargate.git
+cd stargate
 pnpm install
 node scripts/init-auth-env.mjs`,'shell')}<p>初始化脚本生成三份独立随机密钥，不覆盖已有 <code>.env</code>。如果文件已存在，按 <code>.env.example</code> 补齐 <code>AUTH_*</code> 配置。服务默认只监听本机 <code>127.0.0.1:9528</code>。</p>
     <h2>2. 启动数据库与服务</h2>${code(`docker compose up -d --wait postgres
@@ -153,7 +153,7 @@ const session = useSession();`)}
     <p>公开会话只包含 accountId、sessionId、ns、expiresAt。权限与角色由应用管理，Context 只用于展示。</p>
     <h2>会话校验</h2><p>HttpOnly Cookie 保存固定有效期的随机 Refresh Key。每次读取会话都通过内部服务实时检查账户与会话状态，不依赖本地 JWT 过期时间，且不会写入 Next Data Cache。RSC 读取不修改 Cookie、不延长会话；应用不需要持有 JWT 签名密钥。</p>
     <p>无会话返回 null；服务故障会抛出，应用可返回错误页或 503。每次读取会话有一次内部服务请求，不应跨请求缓存结果。</p>
-    <h2>运行示例</h2><p><a href="https://github.com/36node/stargate-next/tree/${sourceRef}/apps/next-example">apps/next-example</a> 提供登录、账户页、改密和退出。配置自己的服务地址、API Key、APP_ORIGIN 与可选 STARGATE_NS 后运行：</p>${code('pnpm build\npnpm --filter next-example dev','shell')}`},
+    <h2>运行示例</h2><p><a href="https://github.com/36node/stargate/tree/${sourceRef}/apps/next-example">apps/next-example</a> 提供登录、账户页、改密和退出。配置自己的服务地址、API Key、APP_ORIGIN 与可选 STARGATE_NS 后运行：</p>${code('pnpm build\npnpm --filter next-example dev','shell')}`},
   {file:'sessions.html' ,label:'密码与会话',eyebrow:'BEHAVIOR',title:'密码与会话管理',description:'短期 Access Token，固定有效期的 Session。哪些操作会撤销会话，保持可预测。',html:`
     <table><thead><tr><th>操作</th><th>会话行为</th></tr></thead><tbody><tr><td>登录</td><td>创建新 Session，返回 Access Token 和 Refresh Key</td></tr><tr><td>刷新</td><td>检查账户和 Session；只签发新 Token，不延长 Session、不轮换 Refresh Key</td></tr><tr><td>退出</td><td>删除当前 Session；重复退出可成功</td></tr><tr><td>自助改密</td><td>验证旧密码；保留当前有效 Session，撤销其他 Session</td></tr><tr><td>管理员重置密码</td><td>撤销全部 Session</td></tr><tr><td>禁用 / 删除账户</td><td>撤销全部 Session，禁止继续登录和刷新</td></tr></tbody></table>
     <h2>已签发 Token 的有效性</h2><p>Access Token 默认 15 分钟过期。删除 Session 不会使已经签发、仅做本地验签的 Token 立即失效。应用如果需要立即收回业务权限，应在自己的授权层检查权限或维护应用 Session。</p><p>不要仅解析 JWT 就信任其内容。使用 Token 保护应用 API 时，需要校验签名、算法 HS256、issuer/audience <code>stargate-auth</code>、有效期与预期 ns。也可由应用后端保存登录返回的身份与凭证，向客户端仅提供自己的安全 Session Cookie。</p>
@@ -162,7 +162,7 @@ const session = useSession();`)}
     <h2>基础数据清理</h2><p>失败计数在失败写入时小批量清除过期记录。Session、幂等记录和审计需要按部署策略定期清理，见部署页；清理不会改变有效 Session 的生命周期。</p>`},
   {file:'deployment.html',label:'部署与迁移',eyebrow:'OPERATIONS',title:'部署、配置与数据迁移',description:'默认内部部署，显式迁移。服务、SDK 与文档站独立组织，旧数据通过导入工具迁移。',html:`
     <h2>配置</h2><table><thead><tr><th>环境变量</th><th>含义 / 默认值</th></tr></thead><tbody><tr><td>AUTH_DATABASE_URL</td><td>必填，PostgreSQL 连接地址</td></tr><tr><td>AUTH_API_KEY</td><td>必填，内部调用凭证</td></tr><tr><td>AUTH_JWT_SECRET</td><td>必填，JWT 签名密钥</td></tr><tr><td>AUTH_CREDENTIAL_SECRET</td><td>必填，Refresh Key 与幂等摘要密钥</td></tr><tr><td>AUTH_HOST / AUTH_PORT</td><td>127.0.0.1 / 9528</td></tr><tr><td>AUTH_ACCESS_TOKEN_TTL</td><td>900 秒</td></tr><tr><td>AUTH_SESSION_TTL</td><td>604800 秒</td></tr><tr><td>AUTH_MAX_FAILURES / AUTH_LOCK_SECONDS</td><td>5 次 / 900 秒</td></tr></tbody></table><p>三份密钥必须不同，至少 32 字节。更换 JWT 密钥会使旧 Token 失效；更换凭证摘要密钥会使旧 Refresh Key 和幂等重试失效。当前版本不承诺无停机密钥轮换。</p>
-    <h2>发行产物</h2>${code('docker pull 36node/stargate:0.2.0\nhelm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \\\n  --version 0.2.0 --set existingSecret=stargate-auth \\\n  --wait --wait-for-jobs','shell')}<p>Helm 使用已有 Secret，包含 AUTH_DATABASE_URL 和三个独立认证密钥。默认 Service 为 stargate:9527，无公网 Ingress。迁移是单独 Job，部署时需要等待它完成。</p><h2>容器部署</h2>${code(`docker compose up -d --wait postgres
+    <h2>发行产物</h2>${code('docker pull 36node/stargate:0.2.1\nhelm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \\\n  --version 0.2.1 --set existingSecret=stargate-auth \\\n  --wait --wait-for-jobs','shell')}<p>Helm 使用已有 Secret，包含 AUTH_DATABASE_URL 和三个独立认证密钥。默认 Service 为 stargate:9527，无公网 Ingress。迁移是单独 Job，部署时需要等待它完成。</p><h2>容器部署</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
 docker compose --profile app up -d --build stargate`,'shell')}<p>Compose 为本地示例，数据库密码不能用于生产。生产部署使用独立数据库凭证、私网连接和密钥管理。Stargate 不应提供公网入口；服务间跨不可信网络时使用 TLS。</p>
     <h2>从 Stargate Next 导入</h2><ol><li>备份旧 PostgreSQL，暂停旧账户写入和认证签发。</li><li>创建新库并执行新服务迁移。目标账户表必须为空。</li><li>运行 dry-run，检查标识、空间和凭证兼容性。</li><li>执行导入，验证后切换应用后端配置和 SDK。</li><li>所有旧 Session 作废，用户重新登录；停用旧服务。</li></ol>

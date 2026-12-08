@@ -9,7 +9,7 @@
 
 注册流程、短信、人机验证、用户资料、组织与业务权限由应用负责。
 
-[使用文档](https://36node.github.io/stargate-next/) · [OpenAPI](apps/stargate/openapi.json) · [测试报告](docs/stargate-0.2-test-report.md)
+[使用文档](https://36node.github.io/stargate/) · [OpenAPI](apps/stargate/openapi.json) · [测试报告](docs/stargate-0.2-test-report.md)
 
 ## 快速开始
 
@@ -69,7 +69,7 @@ pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 | `apps/next-example` | 可运行的 Next.js 接入示例 |
 | `apps/docs` | 静态文档站，可构建到 GitHub Pages |
 
-旧实现、Playground 与旧发布流程已从当前目录删除。历史源码可从 [重构前提交](https://github.com/36node/stargate-next/tree/becca3d0c86d7a05b2f4710820d90be62004d17c) 查看；旧 PostgreSQL 导入工具仍随新服务提供。
+旧实现、Playground 与旧发布流程已从当前目录删除。历史源码可从 [重构前提交](https://github.com/36node/stargate/tree/becca3d0c86d7a05b2f4710820d90be62004d17c) 查看；旧 PostgreSQL 导入工具仍随新服务提供。
 
 ## 开发与验证
 
@@ -109,8 +109,8 @@ Access Token 默认 15 分钟有效，Session 默认 7 天。刷新不延长会�
 ## 发行产物
 
 ```sh
-docker pull 36node/stargate:0.2.0
-helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.2.0
+docker pull 36node/stargate:0.2.1
+helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.2.1
 ```
 
 [Helm 部署说明](deploy/helm/stargate/README.md) · [Next.js 接入](packages/next-stargate/README.md) · [Next.js 示例](apps/next-example/README.md)。

@@ -20,4 +20,4 @@ pnpm --filter @36node/stargate-sdk build
 pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts
 ```
 
-完整接入说明：[文档](https://36node.github.io/stargate-next/sdk.html)。
+完整接入说明：[文档](https://36node.github.io/stargate/sdk.html)。

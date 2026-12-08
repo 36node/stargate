@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 const directory=await mkdtemp(join(tmpdir(),'stargate-sdk-smoke-'));
 try {
   await writeFile(join(directory,'package.json'),JSON.stringify({private:true,type:'module'}));
-  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve('artifacts/36node-stargate-sdk-0.2.0.tgz')],{cwd:directory,stdio:'pipe'});
+  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve('artifacts/36node-stargate-sdk-0.2.1.tgz')],{cwd:directory,stdio:'pipe'});
   await writeFile(join(directory,'smoke.mjs'),`
 import assert from 'node:assert/strict';
 import { createStargateClient, StargateApiError } from '@36node/stargate-sdk';
