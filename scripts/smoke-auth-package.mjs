@@ -13,6 +13,8 @@ import { createStargateClient, StargateApiError } from '@36node/stargate-sdk';
 const endpoint=process.env.AUTH_SMOKE_ENDPOINT;
 assert(endpoint, 'AUTH_SMOKE_ENDPOINT is required');
 const auth=createStargateClient({endpoint,apiKey:process.env.AUTH_API_KEY,ns:'package-smoke-'+Date.now()});
+const unauthorized=createStargateClient({endpoint,apiKey:'invalid-api-key',ns:auth.ns});
+await assert.rejects(unauthorized.accounts.create({phone:'13800000000',password:'smoke test password 123'}),error=>error instanceof StargateApiError && error.status===401);
 const password='smoke test password 123';
 const account=await auth.accounts.create({phone:'13800000000',password});
 assert.equal(account.ns,auth.ns);

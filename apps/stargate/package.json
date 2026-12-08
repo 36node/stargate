@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsup",
     "build:ci": "pnpm build",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run test/unit.test.ts",
@@ -16,14 +16,15 @@
   },
   "dependencies": {
     "dotenv": "^16.6.1",
-    "pg": "^8.19.0",
     "jose": "^6.0.12",
+    "pg": "^8.19.0",
     "zod": "catalog:zod"
   },
   "devDependencies": {
     "@36node/stargate-sdk": "workspace:*",
-    "@types/pg": "^8.18.0",
     "@types/node": "catalog:toolchain",
+    "@types/pg": "^8.18.0",
+    "tsup": "8.5.1",
     "tsx": "catalog:toolchain",
     "typescript": "catalog:toolchain",
     "vitest": "catalog:toolchain"
