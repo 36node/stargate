@@ -1,0 +1,67 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "70b860d00f2c4d989efad7392d0ec6ba0b227370",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "component": "stargate",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "bump-minor-pre-major": true,
+      "bump-patch-for-minor-pre-major": false,
+      "draft-pull-request": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "apps/stargate/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "apps/next-example/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "apps/docs/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/stargate-sdk/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/next-stargate/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "apps/stargate/openapi.json",
+          "jsonpath": "$.info.version"
+        },
+        {
+          "type": "generic",
+          "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/helm/stargate/README.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/auth-migration.md"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/helm/stargate/Chart.yaml"
+        },
+        {
+          "type": "generic",
+          "path": "deploy/helm/stargate/values.yaml"
+        }
+      ]
+    }
+  }
+}

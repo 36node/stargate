@@ -207,10 +207,12 @@ pnpm add @36node/next-stargate
 
 ### 3. 部署到自己的环境
 
+<!-- x-release-please-start-version -->
 ```sh
 docker pull 36node/stargate:0.3.0
 helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.3.0
 ```
+<!-- x-release-please-end -->
 
 生产环境通过私网访问，使用独立数据库密码及随机密钥；Compose 密码仅用于本地开发。`/health/live` 检查进程，`/health/ready` 检查数据库和 schema。详见 [Helm 部署说明](deploy/helm/stargate/README.md)。
 

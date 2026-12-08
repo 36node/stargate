@@ -1,11 +1,12 @@
-import { mkdtemp,writeFile,rm } from 'node:fs/promises';
+import { mkdtemp,writeFile,rm,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+const version=JSON.parse(await readFile('packages/stargate-sdk/package.json','utf8')).version;
 const directory=await mkdtemp(join(tmpdir(),'stargate-sdk-smoke-'));
 try {
   await writeFile(join(directory,'package.json'),JSON.stringify({private:true,type:'module'}));
-  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve('artifacts/36node-stargate-sdk-0.3.0.tgz')],{cwd:directory,stdio:'pipe'});
+  execFileSync('npm',['install','--ignore-scripts','--no-audit','--no-fund',resolve(`artifacts/36node-stargate-sdk-${version}.tgz`)],{cwd:directory,stdio:'pipe'});
   await writeFile(join(directory,'smoke.mjs'),`
 import assert from 'node:assert/strict';
 import { createStargateClient, StargateApiError } from '@36node/stargate-sdk';

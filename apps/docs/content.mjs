@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+const version = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8')).version;
 import hljs from 'highlight.js/lib/core';
 import typescript from 'highlight.js/lib/languages/typescript';
 import bash from 'highlight.js/lib/languages/bash';
@@ -25,7 +27,7 @@ const stargate = createStargateClient({
 
 const tokens = await stargate.login({ login, password });`)}
     <aside><strong>接入应用后端。</strong> 注册资格、短信验证码、邀请流程、用户资料和业务权限属于应用。Stargate 只提供账户、密码认证与会话原语。</aside>
-    <p class="muted">当前为 0.3.0 重构版本。SDK 可通过 npm 安装，也可从源码构建。</p>`},
+    <p class="muted">当前为 ${version} 重构版本。SDK 可通过 npm 安装，也可从源码构建。</p>`},
   {file:'quickstart.html',label:'快速开始',eyebrow:'GET STARTED',title:'本地跑通第一条认证链路',description:'只需要 Node.js 24、pnpm 11 和 PostgreSQL 16。不需要 Redis，也不需要租户初始化。',html:`
     <h2>1. 安装与配置</h2>${code(`git clone --branch ${sourceRef} https://github.com/36node/stargate.git
 cd stargate
@@ -162,7 +164,7 @@ const session = useSession();`)}
     <h2>基础数据清理</h2><p>失败计数在失败写入时小批量清除过期记录。Session、幂等记录和审计需要按部署策略定期清理，见部署页；清理不会改变有效 Session 的生命周期。</p>`},
   {file:'deployment.html',label:'部署与迁移',eyebrow:'OPERATIONS',title:'部署、配置与数据迁移',description:'默认内部部署，显式迁移。服务、SDK 与文档站独立组织，旧数据通过导入工具迁移。',html:`
     <h2>配置</h2><table><thead><tr><th>环境变量</th><th>含义 / 默认值</th></tr></thead><tbody><tr><td>AUTH_DATABASE_URL</td><td>必填，PostgreSQL 连接地址</td></tr><tr><td>AUTH_API_KEY</td><td>必填，内部调用凭证</td></tr><tr><td>AUTH_JWT_SECRET</td><td>必填，JWT 签名密钥</td></tr><tr><td>AUTH_CREDENTIAL_SECRET</td><td>必填，Refresh Key 与幂等摘要密钥</td></tr><tr><td>AUTH_HOST / AUTH_PORT</td><td>127.0.0.1 / 9528</td></tr><tr><td>AUTH_ACCESS_TOKEN_TTL</td><td>900 秒</td></tr><tr><td>AUTH_SESSION_TTL</td><td>604800 秒</td></tr><tr><td>AUTH_MAX_FAILURES / AUTH_LOCK_SECONDS</td><td>5 次 / 900 秒</td></tr></tbody></table><p>三份密钥必须不同，至少 32 字节。更换 JWT 密钥会使旧 Token 失效；更换凭证摘要密钥会使旧 Refresh Key 和幂等重试失效。当前版本不承诺无停机密钥轮换。</p>
-    <h2>发行产物</h2>${code('docker pull 36node/stargate:0.3.0\nhelm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \\\n  --version 0.3.0 --set existingSecret=stargate-auth \\\n  --wait --wait-for-jobs','shell')}<p>Helm 使用已有 Secret，包含 AUTH_DATABASE_URL 和三个独立认证密钥。默认 Service 为 stargate:9527，无公网 Ingress。迁移是单独 Job，部署时需要等待它完成。</p><h2>容器部署</h2>${code(`docker compose up -d --wait postgres
+    <h2>发行产物</h2>${code(`docker pull 36node/stargate:${version}\nhelm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \\\n  --version ${version} --set existingSecret=stargate-auth \\\n  --wait --wait-for-jobs`,'shell')}<p>Helm 使用已有 Secret，包含 AUTH_DATABASE_URL 和三个独立认证密钥。默认 Service 为 stargate:9527，无公网 Ingress。迁移是单独 Job，部署时需要等待它完成。</p><h2>容器部署</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
 docker compose --profile app up -d --build stargate`,'shell')}<p>Compose 为本地示例，数据库密码不能用于生产。生产部署使用独立数据库凭证、私网连接和密钥管理。Stargate 不应提供公网入口；服务间跨不可信网络时使用 TLS。</p>
     <h2>从 Stargate Next 导入</h2><ol><li>备份旧 PostgreSQL，暂停旧账户写入和认证签发。</li><li>创建新库并执行新服务迁移。目标账户表必须为空。</li><li>运行 dry-run，检查标识、空间和凭证兼容性。</li><li>执行导入，验证后切换应用后端配置和 SDK。</li><li>所有旧 Session 作废，用户重新登录；停用旧服务。</li></ol>

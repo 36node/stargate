@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 import { z } from "zod";
 
@@ -309,7 +309,9 @@ const spec = {
   openapi: "3.1.0",
   info: {
     title: "Stargate — internal API",
-    version: "0.3.0",
+    version: JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8")
+    ).version,
     description:
       "Server-to-server authentication primitives. Registration, CAPTCHA, business authorization and UI belong to the consuming application. All business operations require x-api-key. ns is fixed by the server-side SDK.",
   },

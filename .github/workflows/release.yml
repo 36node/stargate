@@ -3,9 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version matching Stargate and packages (immutable)
+        description: Existing release version to publish (immutable)
         required: true
-        default: "0.3.0"
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: Version created by release-please
+        required: true
+        type: string
 permissions:
   contents: write
 concurrency:
@@ -30,12 +36,20 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/stargate-v${{ inputs.version }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - name: Check version and prevent overwriting a published tag
+      - name: Resolve immutable release source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "stargate-v${VERSION}" --json tagName
+          echo "SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Check version and prevent overwriting published images
         run: |
           node --input-type=module <<'JS'
           import { readFile } from 'node:fs/promises';
@@ -49,10 +63,6 @@ jobs:
             if(response.status!==404) throw new Error('Refusing release: '+repository+' tag exists or registry lookup failed ('+response.status+')');
           }
           JS
-          if git ls-remote --exit-code --tags origin "refs/tags/stargate-v${VERSION}"; then
-            echo 'Release tag already exists; select a new version.' >&2
-            exit 1
-          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm sdk:generate && git diff --exit-code
       - run: pnpm check && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm test:next
@@ -82,10 +92,10 @@ jobs:
           push: true
           tags: |
             docker.io/36node/stargate:${{ inputs.version }}
-            docker.io/36node/stargate:sha-${{ github.sha }}
+            docker.io/36node/stargate:sha-${{ env.SOURCE_SHA }}
           labels: |
             org.opencontainers.image.source=https://github.com/36node/stargate
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
             org.opencontainers.image.version=${{ inputs.version }}
       - name: Publish Helm OCI chart
         env:
@@ -103,16 +113,14 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import {writeFile} from 'node:fs/promises';
-          await writeFile('artifacts/release.json',JSON.stringify({version:process.env.VERSION,commit:process.env.GITHUB_SHA,image:'docker.io/36node/stargate:'+process.env.VERSION,imageDigest:'docker.io/36node/stargate@'+process.env.IMAGE_DIGEST,migrate:['node','dist/migrate.js'],sdk:'36node-stargate-sdk-'+process.env.VERSION+'.tgz',next:'36node-next-stargate-'+process.env.VERSION+'.tgz',chart:'stargate-chart-'+process.env.VERSION+'.tgz',chartOCI:'oci://registry-1.docker.io/36node/stargate-chart',sdkPackage:'@36node/stargate-sdk',nextPackage:'@36node/next-stargate'},null,2)+'\n');
+          await writeFile('artifacts/release.json',JSON.stringify({version:process.env.VERSION,commit:process.env.SOURCE_SHA,image:'docker.io/36node/stargate:'+process.env.VERSION,imageDigest:'docker.io/36node/stargate@'+process.env.IMAGE_DIGEST,migrate:['node','dist/migrate.js'],sdk:'36node-stargate-sdk-'+process.env.VERSION+'.tgz',next:'36node-next-stargate-'+process.env.VERSION+'.tgz',chart:'stargate-chart-'+process.env.VERSION+'.tgz',chartOCI:'oci://registry-1.docker.io/36node/stargate-chart',sdkPackage:'@36node/stargate-sdk',nextPackage:'@36node/next-stargate'},null,2)+'\n');
           JS
-          (cd artifacts && sha256sum *.tgz release.json > SHA256SUMS)
+          (cd artifacts && sha256sum ./*.tgz release.json > SHA256SUMS)
       - name: Publish fixed SDK and chart artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "stargate-v${VERSION}" artifacts/*.tgz artifacts/release.json artifacts/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "Stargate ${VERSION}" \
-            --notes "Stargate release. See release.json for the exact image digest and migration command; SDK and Helm chart are attached. Requires PostgreSQL and three distinct AUTH secrets."
+          gh release upload "stargate-v${VERSION}" artifacts/*.tgz artifacts/release.json artifacts/SHA256SUMS
 
   npm:
     needs: publish
@@ -124,6 +132,8 @@ jobs:
       VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/stargate-v${{ inputs.version }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
