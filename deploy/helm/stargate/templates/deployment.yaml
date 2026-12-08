@@ -36,18 +36,7 @@ spec:
           ports:
             - name: http
               containerPort: 9528
-          envFrom:
-            - secretRef:
-                name: {{ required "existingSecret is required" .Values.existingSecret }}
-          env:
-            - name: AUTH_HOST
-              value: "0.0.0.0"
-            - name: AUTH_PORT
-              value: "9528"
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+          {{- include "auth.environment" (dict "root" .) | nindent 10 }}
           readinessProbe:
             httpGet:
               path: /health/ready

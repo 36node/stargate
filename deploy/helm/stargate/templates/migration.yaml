@@ -8,8 +8,8 @@ metadata:
     app.kubernetes.io/component: migration
 spec:
   ttlSecondsAfterFinished: 3600
-  backoffLimit: 2
-  activeDeadlineSeconds: 300
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
   template:
     metadata:
       labels:
@@ -31,10 +31,5 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
-          env:
-            - name: AUTH_DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: {{ required "existingSecret is required" .Values.existingSecret }}
-                  key: AUTH_DATABASE_URL
+          {{- include "auth.environment" (dict "root" . "overrides" .Values.migration.env "extraSources" .Values.migration.envFrom) | nindent 10 }}
 {{- end }}
