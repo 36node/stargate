@@ -190,7 +190,70 @@ export function ClientView() {
 }
 ```
 
+`useLoginAccountId()` 返回当前会话的 Stargate `accountId`，未登录时为 `undefined`，等同于 `useSession()?.accountId`。它不是应用的业务用户 ID；应用有自己的用户 ID 时需要自行映射。
+
 React Context 仅用于展示。应用的权限、角色、资料和接口授权由自身业务层管理。浏览器不要导入包的服务端主入口。当前实现面向 Node.js runtime（Next.js 16 的 proxy 默认即为 Node.js runtime），不支持 Edge runtime。
+
+## 权限判断
+
+包只提供权限串的匹配和一个客户端 Context。权限列表不在 Stargate 会话里，由应用自己查出来传入。
+
+```ts
+import { checkPermission } from '@36node/next-stargate/permission';
+
+checkPermission(['order:*', 'user:read'], 'order:read'); // true
+checkPermission(['order:*'], 'order:read', 'user:read'); // false，多个要求须全部满足
+```
+
+权限串按冒号分段，用户拥有的权限是匹配模式：
+
+| 写法 | 含义 |
+| --- | --- |
+| `a:b:c` | 只匹配 `a:b:c` |
+| `a:*`、`a:*:c` | 整段的 `*` 可以跨越多个分段：`a:*` 匹配 `a:b`、`a:b:c`，`a:*:c` 匹配 `a:b:c`、`a:x:y:c` |
+| `a:b*:c` | 段内的 `*` 只在该段内匹配 |
+| `a:(b\|c):d` | 匹配 `a:b:d` 或 `a:c:d` |
+| `a:!c`、`a:!(c\|d)` | 匹配该段除所列名称以外的任意值 |
+
+模式按正则表达式编译，分段内容不做转义，请只使用字母、数字、`-` 和 `_`。
+
+`/permission` 入口没有 `'use client'` 也没有 `server-only`，Server Component、Route Handler、Server Action 和浏览器都能导入。服务端代码要从这个入口导入；`/react` 入口也导出了 `checkPermission`，但只能在 Client Component 里用。
+
+客户端把权限列表交给 `StargateProvider`：
+
+```tsx
+// Server Component
+const session = await stargate.requireSession();
+const permissions = await loadPermissions(session.accountId); // 应用自己的查询
+return (
+  <StargateProvider session={session} permissions={permissions}>
+    <ClientView />
+  </StargateProvider>
+);
+```
+
+```tsx
+'use client';
+import { PermissionGuard, PermissionInjector, usePermissions } from '@36node/next-stargate/react';
+
+export function ClientView() {
+  const [permissions, { addPermissions, removePermissions, setPermissions }] = usePermissions();
+  return (
+    <>
+      <PermissionGuard required="order:write"><EditButton /></PermissionGuard>
+      <PermissionGuard required="order:delete">{(pass) => <DeleteButton disabled={!pass} />}</PermissionGuard>
+      <PermissionInjector permissions={['station:edit']}><StationPanel /></PermissionInjector>
+    </>
+  );
+}
+```
+
+- `PermissionGuard` 的 `required` 是一个权限串或数组（数组须全部满足）；children 可以是节点，也可以是接收判断结果的函数。
+- `PermissionInjector` 在挂载期间追加权限、卸载时移除。多个可以叠加，各自只移除自己加的。追加发生在挂载之后，服务端渲染出的 HTML 里没有这些权限。
+- `addPermissions` 与 `removePermissions` 成对使用，一次移除一份。`setPermissions` 替换传给 Provider 的列表，不影响追加的部分；Provider 的 `permissions` 内容变化后（例如 `router.refresh()`），以新传入的为准。
+- 这些 hook 和组件必须在 `StargateProvider` 内使用，否则抛错。不传 `permissions` 时列表为空。
+
+客户端的判断只决定显示什么，不是授权。接口、Server Action 和页面数据必须在服务端用 `checkPermission` 再判断一次。
 
 ## 从 0.3 升级
 
