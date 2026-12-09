@@ -1,6 +1,6 @@
 {
   "name": "@36node/next-stargate",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Stargate session integration for Next.js App Router",
   "type": "module",
   "license": "MIT",
