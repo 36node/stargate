@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Stargate — internal API",
-    "version": "0.3.1",
+    "version": "0.4.0",
     "description": "Server-to-server authentication primitives. Registration, CAPTCHA, business authorization and UI belong to the consuming application. All business operations require x-api-key. ns is fixed by the server-side SDK."
   },
   "paths": {
