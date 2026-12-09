@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { createStargateClient } from "@36node/stargate-sdk";
-import { SignJWT } from "jose";
+import { decodeProtectedHeader, importJWK, jwtVerify, SignJWT } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { loadConfig } from "../src/config.js";
@@ -608,7 +608,7 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
         op: op as { security: Record<string, unknown>[] },
       }))
     );
-    expect(operations).toHaveLength(16);
+    expect(operations).toHaveLength(17);
     for (const { op } of operations.filter(
       (x) => !x.path.startsWith("/health/")
     )) {
@@ -755,5 +755,102 @@ describe("verified external identities", () => {
     ]) {
       expect((await raw("/v1/auth/external", "POST", input)).status).toBe(400);
     }
+  });
+});
+
+describe("asymmetric access tokens", () => {
+  const { privateKey } = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
+  const servers: ReturnType<typeof createAuthServer>[] = [];
+  /** A second service on the same database, as during a key migration. */
+  async function start(env: Record<string, string | undefined>) {
+    const other = createAuthServer(
+      pool,
+      loadConfig({
+        AUTH_DATABASE_URL: databaseUrl,
+        AUTH_API_KEY: config.apiKey,
+        AUTH_CREDENTIAL_SECRET: config.credentialSecret,
+        ...env,
+      }),
+      (event) => logs.push(event)
+    );
+    servers.push(other);
+    await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
+    return (ns?: string | null) =>
+      createStargateClient({ endpoint: url, apiKey: config.apiKey, ns });
+  }
+  afterAll(async () => {
+    for (const other of servers) {
+      await new Promise<void>((resolve) => other.close(() => resolve()));
+    }
+  });
+
+  it("signs with ES256 and serves the public key that verifies it", async () => {
+    const es256 = await start({ AUTH_JWT_PRIVATE_KEY: privateKey });
+    const c = es256("keys");
+    const username = unique();
+    await c.accounts.create({ username, password });
+    const t = await c.login({ login: username, password });
+    const { keys } = await c.jwks();
+    expect(keys).toHaveLength(1);
+    expect(decodeProtectedHeader(t.accessToken)).toMatchObject({
+      alg: "ES256",
+      kid: keys[0]?.kid,
+    });
+    expect(JSON.stringify(keys)).not.toContain('"d"');
+    const { payload } = await jwtVerify(
+      t.accessToken,
+      await importJWK(keys[0] as Parameters<typeof importJWK>[0], "ES256"),
+      { issuer: "stargate-auth", audience: "stargate-auth" }
+    );
+    expect(payload).toMatchObject({
+      sub: t.accountId,
+      sid: t.sessionId,
+      ns: "keys",
+    });
+    // The token is accepted back by the service that issued it.
+    await expect(c.logout(t.accessToken)).resolves.toBeUndefined();
+    await expect(c.refresh({ refreshKey: t.refreshKey })).rejects.toMatchObject(
+      { code: "REFRESH_INVALID" }
+    );
+  });
+  it("serves no keys when tokens are signed with the shared secret", async () => {
+    expect(await client().jwks()).toEqual({ keys: [] });
+    expect(
+      (await raw("/v1/auth/jwks", "GET", undefined, { "x-api-key": "x" }))
+        .status
+    ).toBe(401);
+  });
+  it("accepts HS256 tokens during migration and rejects them afterwards", async () => {
+    const username = unique();
+    await client("keys").accounts.create({ username, password });
+    // Issued by the symmetric service before the migration.
+    const before = await client("keys").login({ login: username, password });
+    const second = await client("keys").login({ login: username, password });
+    expect(decodeProtectedHeader(before.accessToken).alg).toBe("HS256");
+    const transition = await start({
+      AUTH_JWT_SECRET: config.jwtSecret,
+      AUTH_JWT_PRIVATE_KEY: privateKey,
+    });
+    // Refresh keys are not JWTs: the session survives and gets an ES256 token.
+    const refreshed = await transition("keys").refresh({
+      refreshKey: before.refreshKey,
+    });
+    expect(decodeProtectedHeader(refreshed.accessToken).alg).toBe("ES256");
+    await expect(
+      transition("keys").logout(before.accessToken)
+    ).resolves.toBeUndefined();
+    const after = await start({ AUTH_JWT_PRIVATE_KEY: privateKey });
+    await expect(
+      after("keys").logout(second.accessToken)
+    ).rejects.toMatchObject({ code: "ACCESS_TOKEN_INVALID" });
+    // And the symmetric service rejects ES256 tokens.
+    await expect(
+      client("keys").logout(refreshed.accessToken)
+    ).rejects.toMatchObject({ code: "ACCESS_TOKEN_INVALID" });
   });
 });

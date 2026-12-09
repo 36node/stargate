@@ -53,6 +53,16 @@ const schemas: Record<string, unknown> = {
   }),
   Error: object({ error: object({ code: str, message: str }), requestId: str }),
   Health: object({ ok: { type: "boolean" } }),
+  Jwk: object({
+    kty: { type: "string", enum: ["EC"] },
+    crv: { type: "string", enum: ["P-256"] },
+    x: str,
+    y: str,
+    kid: str,
+    alg: { type: "string", enum: ["ES256"] },
+    use: { type: "string", enum: ["sig"] },
+  }),
+  Jwks: object({ keys: array("Jwk") }),
 };
 for (const [name, schema] of Object.entries({
   CreateAccountInput: createAccount,
@@ -169,6 +179,13 @@ operation(
   ref("Tokens"),
   200,
   "LoginInput"
+);
+operation(
+  "get",
+  "/v1/auth/jwks",
+  "jwks",
+  "Public keys that verify access tokens; empty when tokens use the shared secret",
+  ref("Jwks")
 );
 operation(
   "post",

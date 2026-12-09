@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@36node/stargate-sdk": "workspace:^",
+    "jose": "^6.0.12",
     "server-only": "0.0.1"
   },
   "peerDependencies": {

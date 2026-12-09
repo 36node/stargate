@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { type NextRequest, NextResponse } from "next/server";
 import { cache } from "react";
 
+import { type BearerOptions, createBearer } from "./bearer.js";
 import {
   createOAuth,
   type OAuthProvider,
@@ -20,6 +21,7 @@ import {
 } from "./oauth.js";
 import { type AccessState, createSeal } from "./seal.js";
 
+export type { BearerOptions } from "./bearer.js";
 export {
   type OAuthProvider,
   type OAuthProviders,
@@ -40,6 +42,12 @@ export type NextStargateOptions = StargateClientOptions & {
    * signing users out. Instances that share a namespace must share this value.
    */
   cookieSecret?: string;
+  /**
+   * Also accept `Authorization: Bearer <access token>` on session reads, for
+   * clients without cookies such as mini programs. Off unless set. A request
+   * with a Bearer header is judged by that token alone and never by cookies.
+   */
+  bearer?: BearerOptions;
   loginPath?: string;
   providers?: OAuthProviders;
   /** Mount a GET handler at this path followed by /[provider]. */
@@ -196,6 +204,12 @@ export function createNextStargate(options: NextStargateOptions) {
     // A request containing a refresh credential must never enter Next's Data Cache.
     fetch: (input, init) => fetchImpl(input, { ...init, cache: "no-store" }),
   });
+  const bearer = createBearer({
+    options: options.bearer,
+    ns,
+    scope: readScope,
+    loadJwks: () => client.jwks(),
+  });
   const cookieOptions = {
     httpOnly: true,
     secure,
@@ -304,14 +318,22 @@ export function createNextStargate(options: NextStargateOptions) {
     return tokens;
   }
 
+  /** A Bearer header decides alone; cookies are read only without one. */
+  async function readSession(): Promise<StargateSession | null> {
+    const viaBearer = await bearer.read((await headers()).get("authorization"));
+    if (viaBearer !== undefined) {
+      return viaBearer;
+    }
+    const tokens = await readTokens();
+    return tokens ? publicSession(tokens) : null;
+  }
+
   /** Layouts, pages and components of one render share a single read. */
   function getSession(): Promise<StargateSession | null> {
     const reads = renderReads();
     let read = reads.get(readScope);
     if (!read) {
-      read = readTokens().then((tokens) =>
-        tokens ? publicSession(tokens) : null
-      );
+      read = readSession();
       reads.set(readScope, read);
     }
     return read;
@@ -328,7 +350,11 @@ export function createNextStargate(options: NextStargateOptions) {
     request: NextRequest,
     response: NextResponse = NextResponse.next()
   ): Promise<NextResponse> {
-    if (open(request.cookies.get(accessCookieName)?.value)) {
+    // A Bearer request carries its own credentials and never touches cookies.
+    if (
+      bearer.token(request.headers.get("authorization")) !== undefined ||
+      open(request.cookies.get(accessCookieName)?.value)
+    ) {
       return response;
     }
     const refreshKey = request.cookies.get(cookieName)?.value;

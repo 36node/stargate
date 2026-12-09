@@ -16,6 +16,14 @@ STARGATE_NS=next-example
 
 STARGATE_NS 可省略，默认 null。生产环境 APP_ORIGIN 使用 HTTPS；代理转发时保留浏览器 Origin。
 
+可选：让 `/api/session` 等接口同时接受 `Authorization: Bearer <accessToken>`（小程序等无 Cookie 的客户端）。按服务端的签名方式设置其中一个：
+
+```sh
+STARGATE_JWT_SECRET=<与服务 AUTH_JWT_SECRET 相同的值>   # 服务端使用 HS256
+STARGATE_JWT_PUBLIC_KEY=<PEM 公钥，换行写成 \n>        # 服务端使用 ES256
+STARGATE_BEARER=jwks                                   # 服务端使用 ES256，自动获取公钥
+```
+
 3. 使用 SDK 在同一账户空间创建测试账户。注册和业务身份核验由应用管理，示例不开放匿名账户管理接口。
 
 ```ts

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
@@ -36,11 +37,15 @@ const ns = `next-e2e-${Date.now()}`;
 let sdk;
 // Short enough to observe expiry, long enough that back-to-back requests share one token.
 const accessTtl = 3;
+// Default: the service signs ES256 (and still accepts HS256) and the app fetches the public key.
+// NEXT_E2E_JWT=hs256: the service signs HS256 and the app holds the same secret.
+const symmetric = process.env.NEXT_E2E_JWT === 'hs256';
+const jwtSecret = 'next-e2e-jwt-key-01234567890123456789';
 const appDirectory = resolve(process.env.NEXT_EXAMPLE_DIR ?? "apps/next-example");
 try {
   const servicePort = await port();
   const endpoint = `http://127.0.0.1:${servicePort}`;
-  const serviceEnv = { AUTH_DATABASE_URL: databaseUrl, AUTH_API_KEY: apiKey, AUTH_JWT_SECRET: 'next-e2e-jwt-key-01234567890123456789', AUTH_CREDENTIAL_SECRET: 'next-e2e-credential-key-01234567890123456789', AUTH_ACCESS_TOKEN_TTL: String(accessTtl), AUTH_PORT: String(servicePort), AUTH_HOST: '127.0.0.1' };
+  const serviceEnv = { AUTH_DATABASE_URL: databaseUrl, AUTH_API_KEY: apiKey, AUTH_JWT_SECRET: jwtSecret, ...(symmetric ? {} : { AUTH_JWT_PRIVATE_KEY: generateKeyPairSync('ec', { namedCurve: 'prime256v1', privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey }), AUTH_CREDENTIAL_SECRET: 'next-e2e-credential-key-01234567890123456789', AUTH_ACCESS_TOKEN_TTL: String(accessTtl), AUTH_PORT: String(servicePort), AUTH_HOST: '127.0.0.1' };
   const migration = start(['apps/stargate/dist/migrate.js'], serviceEnv);
   assert.equal((await once(migration, 'exit'))[0], 0, logs);
   const service = start(['apps/stargate/dist/main.js'], serviceEnv);
@@ -52,7 +57,7 @@ try {
   await other.accounts.create({ username: 'example', password });
   const appPort = await port();
   const origin = `http://127.0.0.1:${appPort}`;
-  const app = start([resolve(appDirectory, 'node_modules/next/dist/bin/next'), 'start', appDirectory, '--hostname', '127.0.0.1', '--port', String(appPort)], { STARGATE_ENDPOINT: endpoint, STARGATE_API_KEY: apiKey, STARGATE_NS: ns, APP_ORIGIN: origin, NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' });
+  const app = start([resolve(appDirectory, 'node_modules/next/dist/bin/next'), 'start', appDirectory, '--hostname', '127.0.0.1', '--port', String(appPort)], { STARGATE_ENDPOINT: endpoint, STARGATE_API_KEY: apiKey, STARGATE_NS: ns, APP_ORIGIN: origin, ...(symmetric ? { STARGATE_JWT_SECRET: jwtSecret } : { STARGATE_BEARER: 'jwks' }), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' });
   await ready(origin, app);
   if (process.argv.includes('--preview')) {
     console.log(`Preview: ${origin} | test user: example | test password: ${password}`);
@@ -174,6 +179,35 @@ try {
     await accessExpiry();
     assert.equal(await current(before), null);
     assert.equal((await request('/api/session', { method: 'DELETE', cookie: before })).status, 204);
+  });
+  // A client without cookies, such as a mini program: tokens come from the SDK.
+  const bearer = (token, extra = {}) => fetch(origin + '/api/session', { redirect: 'manual', headers: { Authorization: `Bearer ${token}`, ...extra } });
+  await check('a Bearer access token reads the session in a Route Handler without cookies', async () => {
+    const tokens = await sdk.login({ login: 'example', password: newPassword });
+    assert.equal(JSON.parse(Buffer.from(tokens.accessToken.split('.')[0], 'base64url')).alg, symmetric ? 'HS256' : 'ES256');
+    const res = await bearer(tokens.accessToken);
+    assert.deepEqual((await res.json()).session, { accountId: account.id, sessionId: tokens.sessionId, ns, expiresAt: new Date(tokens.accessTokenExpiresAt).toISOString() });
+    assert.equal(res.headers.getSetCookie().length, 0, 'the Bearer path must not set cookies');
+    // Another namespace's token is not a session here, and neither is a forged one.
+    const foreign = await other.login({ login: 'example', password });
+    assert.deepEqual(await (await bearer(foreign.accessToken)).json(), { session: null });
+    assert.deepEqual(await (await bearer(tokens.accessToken.slice(0, -4) + 'AAAA')).json(), { session: null });
+    // Verified locally: a revoked session is still accepted until its token expires.
+    await sdk.sessions.revoke(account.id, tokens.sessionId);
+    assert.equal((await (await bearer(tokens.accessToken)).json()).session.sessionId, tokens.sessionId);
+    await accessExpiry();
+    assert.deepEqual(await (await bearer(tokens.accessToken)).json(), { session: null });
+  });
+  await check('an invalid Bearer token is not rescued by a valid cookie, and the proxy leaves it alone', async () => {
+    await login(newPassword);
+    const res = await bearer('not-a-token', { Cookie: cookie });
+    assert.deepEqual(await res.json(), { session: null });
+    assert.equal(res.headers.getSetCookie().length, 0);
+    // With only a refresh cookie the proxy would refresh; a Bearer request must not.
+    const skipped = await bearer('not-a-token', { Cookie: refreshOnly() });
+    assert.equal(skipped.headers.getSetCookie().length, 0);
+    assert.deepEqual((await (await request('/api/session', { cookie })).json()).session.accountId, account.id);
+    receive(await request('/api/session', { method: 'DELETE', cookie }));
   });
   // Revocation reaches a browser when its access token expires, not before.
   const revokedWithinOneTokenLifetime = async revoke => {
