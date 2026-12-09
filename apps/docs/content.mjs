@@ -133,6 +133,12 @@ export const stargate = createNextStargate({
   origin: process.env.APP_ORIGIN!, // https://shop.example.com
   ns: 'shop-customer',            // 可省略
 });`)}
+    <h2>proxy.ts（必需）</h2>${code(`// proxy.ts
+import { stargate } from '@/lib/stargate';
+
+export const proxy = stargate.proxy;
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };`)}
+    <p>proxy 在渲染前检查会话：Access Token 未到期时不访问 Stargate，到期后刷新一次并续期 Cookie。Server Component 不能写 Cookie，续期只能在这里完成。已有 proxy 逻辑或使用多个账户空间时，改用 <code>await stargate.updateSession(request, response)</code> 逐个组合并返回该 response。</p>
     <h2>登录与页面保护</h2>${code(`// Server Action
 await stargate.signIn({ login, password });
 // Server Component：无会话时跳转到 /login
@@ -153,17 +159,17 @@ return <StargateProvider session={session}><ClientView /></StargateProvider>;
 import { useSession } from '@36node/next-stargate/react';
 const session = useSession();`)}
     <p>公开会话只包含 accountId、sessionId、ns、expiresAt。权限与角色由应用管理，Context 只用于展示。</p>
-    <h2>会话校验</h2><p>HttpOnly Cookie 保存固定有效期的随机 Refresh Key。每次读取会话都通过内部服务实时检查账户与会话状态，不依赖本地 JWT 过期时间，且不会写入 Next Data Cache。RSC 读取不修改 Cookie、不延长会话；应用不需要持有 JWT 签名密钥。</p>
-    <p>无会话返回 null；服务故障会抛出，应用可返回错误页或 503。每次读取会话有一次内部服务请求，不应跨请求缓存结果。</p>
+    <h2>会话校验</h2><p>浏览器保存两个 HttpOnly Cookie：随机 Refresh Key，以及加密的 Access Token 与会话身份。读取会话时只在本地解密校验，Access Token 到期后才通过内部服务刷新，并把会话到期时间顺延。加密密钥默认由服务 API Key 派生，也可通过 cookieSecret 单独配置；密钥绑定账户空间，应用不需要持有 JWT 签名密钥。</p><p>撤销会话、禁用或删除账户、重置密码后，Refresh Key 立即失效，已签发的 access Cookie 在 Access Token 到期前（默认最长 15 分钟）仍被信任。</p>
+    <p>无会话返回 null；Access Token 已到期而服务不可用时会抛出，应用可返回错误页或 503。同一次渲染内多次读取只执行一次，不应跨请求缓存结果。</p>
     <h2>运行示例</h2><p><a href="https://github.com/36node/stargate/tree/${sourceRef}/apps/next-example">apps/next-example</a> 提供登录、账户页、改密和退出。配置自己的服务地址、API Key、APP_ORIGIN 与可选 STARGATE_NS 后运行：</p>${code('pnpm build\npnpm --filter next-example dev','shell')}`},
-  {file:'sessions.html' ,label:'密码与会话',eyebrow:'BEHAVIOR',title:'密码与会话管理',description:'短期 Access Token，固定有效期的 Session。哪些操作会撤销会话，保持可预测。',html:`
-    <table><thead><tr><th>操作</th><th>会话行为</th></tr></thead><tbody><tr><td>登录</td><td>创建新 Session，返回 Access Token 和 Refresh Key</td></tr><tr><td>刷新</td><td>检查账户和 Session；只签发新 Token，不延长 Session、不轮换 Refresh Key</td></tr><tr><td>退出</td><td>删除当前 Session；重复退出可成功</td></tr><tr><td>自助改密</td><td>验证旧密码；保留当前有效 Session，撤销其他 Session</td></tr><tr><td>管理员重置密码</td><td>撤销全部 Session</td></tr><tr><td>禁用 / 删除账户</td><td>撤销全部 Session，禁止继续登录和刷新</td></tr></tbody></table>
+  {file:'sessions.html' ,label:'密码与会话',eyebrow:'BEHAVIOR',title:'密码与会话管理',description:'短期 Access Token，滑动过期的 Session。哪些操作会撤销会话，保持可预测。',html:`
+    <table><thead><tr><th>操作</th><th>会话行为</th></tr></thead><tbody><tr><td>登录</td><td>创建新 Session，返回 Access Token 和 Refresh Key</td></tr><tr><td>刷新</td><td>检查账户和 Session；签发新 Token，并把 Session 到期时间顺延为当前时间 + AUTH_SESSION_TTL；不轮换 Refresh Key，已过期的 Session 不能恢复</td></tr><tr><td>退出</td><td>删除当前 Session；重复退出可成功</td></tr><tr><td>自助改密</td><td>验证旧密码；保留当前有效 Session，撤销其他 Session</td></tr><tr><td>管理员重置密码</td><td>撤销全部 Session</td></tr><tr><td>禁用 / 删除账户</td><td>撤销全部 Session，禁止继续登录和刷新</td></tr></tbody></table>
     <h2>已签发 Token 的有效性</h2><p>Access Token 默认 15 分钟过期。删除 Session 不会使已经签发、仅做本地验签的 Token 立即失效。应用如果需要立即收回业务权限，应在自己的授权层检查权限或维护应用 Session。</p><p>不要仅解析 JWT 就信任其内容。使用 Token 保护应用 API 时，需要校验签名、算法 HS256、issuer/audience <code>stargate-auth</code>、有效期与预期 ns。也可由应用后端保存登录返回的身份与凭证，向客户端仅提供自己的安全 Session Cookie。</p>
     <h2>认证失败限制</h2><p>默认同一空间、同一登录标识 15 分钟内累计 5 次失败后锁定；自助改密按空间和账户独立计数。计数原子更新，登录成功清除登录失败计数。应用仍应在入口实施适合自己的速率限制与风控。</p>
     <h2>密码与凭证存储</h2><p>新密码使用带随机盐的 scrypt。Refresh Key 仅保存 HMAC 摘要。旧服务导入的 legacy-md5 凭证在首次成功登录时升级到 scrypt。自助改密的新密码不得与当前密码相同。</p>
     <h2>基础数据清理</h2><p>失败计数在失败写入时小批量清除过期记录。Session、幂等记录和审计需要按部署策略定期清理，见部署页；清理不会改变有效 Session 的生命周期。</p>`},
   {file:'deployment.html',label:'部署与迁移',eyebrow:'OPERATIONS',title:'部署、配置与数据迁移',description:'默认内部部署，显式迁移。服务、SDK 与文档站独立组织，旧数据通过导入工具迁移。',html:`
-    <h2>配置</h2><table><thead><tr><th>环境变量</th><th>含义 / 默认值</th></tr></thead><tbody><tr><td>AUTH_DATABASE_URL</td><td>必填，PostgreSQL 连接地址</td></tr><tr><td>AUTH_API_KEY</td><td>必填，内部调用凭证</td></tr><tr><td>AUTH_JWT_SECRET</td><td>必填，JWT 签名密钥</td></tr><tr><td>AUTH_CREDENTIAL_SECRET</td><td>必填，Refresh Key 与幂等摘要密钥</td></tr><tr><td>AUTH_HOST / AUTH_PORT</td><td>127.0.0.1 / 9528</td></tr><tr><td>AUTH_ACCESS_TOKEN_TTL</td><td>900 秒</td></tr><tr><td>AUTH_SESSION_TTL</td><td>604800 秒</td></tr><tr><td>AUTH_MAX_FAILURES / AUTH_LOCK_SECONDS</td><td>5 次 / 900 秒</td></tr></tbody></table><p>三份密钥必须不同，至少 32 字节。更换 JWT 密钥会使旧 Token 失效；更换凭证摘要密钥会使旧 Refresh Key 和幂等重试失效。当前版本不承诺无停机密钥轮换。</p>
+    <h2>配置</h2><table><thead><tr><th>环境变量</th><th>含义 / 默认值</th></tr></thead><tbody><tr><td>AUTH_DATABASE_URL</td><td>必填，PostgreSQL 连接地址</td></tr><tr><td>AUTH_API_KEY</td><td>必填，内部调用凭证</td></tr><tr><td>AUTH_JWT_SECRET</td><td>必填，JWT 签名密钥</td></tr><tr><td>AUTH_CREDENTIAL_SECRET</td><td>必填，Refresh Key 与幂等摘要密钥</td></tr><tr><td>AUTH_HOST / AUTH_PORT</td><td>127.0.0.1 / 9528</td></tr><tr><td>AUTH_ACCESS_TOKEN_TTL</td><td>900 秒</td></tr><tr><td>AUTH_SESSION_TTL</td><td>604800 秒。Session 空闲超时，每次刷新顺延</td></tr><tr><td>AUTH_MAX_FAILURES / AUTH_LOCK_SECONDS</td><td>5 次 / 900 秒</td></tr></tbody></table><p>三份密钥必须不同，至少 32 字节。更换 JWT 密钥会使旧 Token 失效；更换凭证摘要密钥会使旧 Refresh Key 和幂等重试失效。当前版本不承诺无停机密钥轮换。</p>
     <h2>发行产物</h2>${code(`docker pull 36node/stargate:${version}\nhelm upgrade --install stargate oci://registry-1.docker.io/36node/stargate-chart \\\n  --version ${version} --set existingSecret=stargate-auth \\\n  --wait --wait-for-jobs`,'shell')}<p>Helm 使用已有 Secret，包含 AUTH_DATABASE_URL 和三个独立认证密钥。默认 Service 为 stargate:9527，无公网 Ingress。迁移是单独 Job，部署时需要等待它完成。</p><h2>容器部署</h2>${code(`docker compose up -d --wait postgres
 pnpm db:migrate
 docker compose --profile app up -d --build stargate`,'shell')}<p>Compose 为本地示例，数据库密码不能用于生产。生产部署使用独立数据库凭证、私网连接和密钥管理。Stargate 不应提供公网入口；服务间跨不可信网络时使用 TLS。</p>

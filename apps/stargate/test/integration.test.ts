@@ -273,14 +273,36 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(3);
   });
-  it("refresh keeps expiry and key; logout is idempotent and revokes refresh", async () => {
+  it("refresh keeps the key and slides expiry; logout is idempotent and revokes refresh", async () => {
     const c = client(unique());
     const a = await c.accounts.create({ username: unique(), password });
     const tokens = await c.login({ login: a.username!, password });
+    // Age the session so that it is about to expire from inactivity.
+    await pool.query(
+      "UPDATE auth.sessions SET expires_at=now()+interval '1 minute' WHERE id=$1",
+      [tokens.sessionId]
+    );
+    const before = Date.now();
     const refreshed = await c.refresh({ refreshKey: tokens.refreshKey });
     expect(refreshed.refreshKey).toBe(tokens.refreshKey);
-    expect(refreshed.refreshExpiresAt).toBe(tokens.refreshExpiresAt);
     expect(refreshed.sessionId).toBe(tokens.sessionId);
+    const slid = new Date(refreshed.refreshExpiresAt).getTime();
+    expect(slid).toBeGreaterThanOrEqual(
+      before + (config.sessionTtl - 60) * 1000
+    );
+    expect(slid).toBeLessThanOrEqual(
+      Date.now() + (config.sessionTtl + 60) * 1000
+    );
+    const stored = await pool.query(
+      "SELECT expires_at FROM auth.sessions WHERE id=$1",
+      [tokens.sessionId]
+    );
+    expect(stored.rows[0].expires_at.toISOString()).toBe(
+      refreshed.refreshExpiresAt
+    );
+    expect((await c.sessions.list(a.id))[0]?.expiresAt).toBe(
+      refreshed.refreshExpiresAt
+    );
     await c.logout(tokens.accessToken);
     await c.logout(tokens.accessToken);
     await expect(
@@ -372,6 +394,12 @@ describe("real HTTP and PostgreSQL via the packaged SDK", () => {
     await expect(
       c.refresh({ refreshKey: two.refreshKey })
     ).rejects.toMatchObject({ code: "REFRESH_INVALID" });
+    // A refresh attempt must not revive a session that has already expired.
+    const expired = await pool.query(
+      "SELECT expires_at<now() AS expired FROM auth.sessions WHERE id=$1",
+      [two.sessionId]
+    );
+    expect(expired.rows[0].expired).toBe(true);
     await c.login({ login: a.username!, password });
     await c.sessions.revoke(a.id);
     expect(await c.sessions.list(a.id)).toHaveLength(0);

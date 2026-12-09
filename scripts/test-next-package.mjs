@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 
 const directory = await mkdtemp(join(tmpdir(), 'stargate-package-'));
 try {
-  for (const path of ['app', 'lib', 'next.config.ts', 'tsconfig.json']) {
+  for (const path of ['app', 'lib', 'proxy.ts', 'next.config.ts', 'tsconfig.json']) {
     await cp(resolve('apps/next-example', path), join(directory, path), { recursive: true });
   }
   const source = JSON.parse(await readFile('apps/next-example/package.json', 'utf8'));

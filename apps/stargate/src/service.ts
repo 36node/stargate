@@ -421,13 +421,18 @@ export class AuthService {
         [found.rows[0].account_id]
       );
       const a = account.rows[0];
+      if (!a?.active || a.deleted_at) {
+        return fail("REFRESH_INVALID", 401);
+      }
+      // Sliding expiry: AUTH_SESSION_TTL is an idle timeout, so each refresh of a
+      // live session moves its expiry forward. An expired session is never revived.
       const session = (
         await db.query(
-          "SELECT * FROM auth.sessions WHERE refresh_hash=$1 AND expires_at>now()",
-          [hash]
+          "UPDATE auth.sessions SET expires_at=now()+$2*interval '1 second' WHERE refresh_hash=$1 AND expires_at>now() RETURNING id,expires_at",
+          [hash, this.config.sessionTtl]
         )
       ).rows[0];
-      if (!a?.active || a.deleted_at || !session) {
+      if (!session) {
         return fail("REFRESH_INVALID", 401);
       }
       return this.tokens(ctx, a.id, session.id, refreshKey, session.expires_at);

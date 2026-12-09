@@ -22,7 +22,7 @@ TypeScript SDK · Next.js 接入 · PostgreSQL · Docker / Helm
 - **多个应用，一套认证服务。** 用账户空间组织不同应用的账户，同一手机号可以在不同空间独立注册；也可以让应用使用同一空间的账户。
 - **部署只需服务 + PostgreSQL。** 账户、会话、幂等记录和认证失败计数都存入 PostgreSQL，无需额外维护 Redis。提供 Docker 镜像与 Helm Chart。
 - **从登录到会话管理都有接口。** 创建账户、密码登录、刷新、退出、改密、重置密码和撤销会话，通过服务端 SDK 调用；类型由 OpenAPI 生成。
-- **Next.js 可以直接接入。** 提供 HttpOnly Cookie 会话、Server Actions、受保护的 Server Components 和 React `useSession`，附带可运行示例。
+- **Next.js 可以直接接入。** 提供 HttpOnly Cookie 会话、Server Actions、受保护的 Server Components 和 React `useSession`，附带可运行示例。会话在应用本地校验，Access Token 到期时才访问 Stargate，持续使用自动续期。
 - **核心行为可以验证。** 仓库包含真实 HTTP、SDK、PostgreSQL 集成测试，以及 Next.js 接入验收脚本。查看 [测试报告](docs/stargate-0.2-test-report.md)。
 
 ## 接入是什么样的
@@ -66,6 +66,14 @@ export const stargate = createNextStargate({
     },
   },
 });
+```
+
+```ts
+// proxy.ts — 在渲染前刷新并续期会话
+import { stargate } from '@/lib/stargate';
+
+export const proxy = stargate.proxy;
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
 ```
 
 **2. 添加登录按钮**
@@ -257,7 +265,7 @@ docker compose --profile app up -d --build stargate
 
 username、phone、email 至少填写一个。登录标识在空间内唯一；软删除后仍保留标识。账号 ID 全局唯一，ns 不可变更。
 
-Access Token 默认 15 分钟有效，Session 默认 7 天。刷新不延长会话。自助改密保留当前会话，管理员重置密码、禁用与删除账户撤销全部会话。已签发 JWT 在仅做本地验签的调用方中可存活至自身过期。
+Access Token 默认 15 分钟有效。Session 采用滑动过期：`AUTH_SESSION_TTL`（默认 7 天）是空闲超时，每次成功刷新都会把到期时间顺延为“当前时间 + TTL”，持续使用的会话不会到期；已过期的会话不能通过刷新恢复，Refresh Key 不轮换。顺延只在刷新时发生，调用方通常每个 Access Token 有效期刷新一次，因此 `AUTH_SESSION_TTL` 应明显大于 `AUTH_ACCESS_TOKEN_TTL`。自助改密保留当前会话，管理员重置密码、禁用与删除账户撤销全部会话。已签发 JWT 在仅做本地验签的调用方中可存活至自身过期。
 
 ## 迁移
 

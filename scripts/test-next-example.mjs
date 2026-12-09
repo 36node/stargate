@@ -34,11 +34,13 @@ const check = async (name, fn) => { await fn(); passed++; console.log(`PASS ${na
 const apiKey = 'next-e2e-api-key-01234567890123456789';
 const ns = `next-e2e-${Date.now()}`;
 let sdk;
+// Short enough to observe expiry, long enough that back-to-back requests share one token.
+const accessTtl = 3;
 const appDirectory = resolve(process.env.NEXT_EXAMPLE_DIR ?? "apps/next-example");
 try {
   const servicePort = await port();
   const endpoint = `http://127.0.0.1:${servicePort}`;
-  const serviceEnv = { AUTH_DATABASE_URL: databaseUrl, AUTH_API_KEY: apiKey, AUTH_JWT_SECRET: 'next-e2e-jwt-key-01234567890123456789', AUTH_CREDENTIAL_SECRET: 'next-e2e-credential-key-01234567890123456789', AUTH_ACCESS_TOKEN_TTL: '1', AUTH_PORT: String(servicePort), AUTH_HOST: '127.0.0.1' };
+  const serviceEnv = { AUTH_DATABASE_URL: databaseUrl, AUTH_API_KEY: apiKey, AUTH_JWT_SECRET: 'next-e2e-jwt-key-01234567890123456789', AUTH_CREDENTIAL_SECRET: 'next-e2e-credential-key-01234567890123456789', AUTH_ACCESS_TOKEN_TTL: String(accessTtl), AUTH_PORT: String(servicePort), AUTH_HOST: '127.0.0.1' };
   const migration = start(['apps/stargate/dist/migrate.js'], serviceEnv);
   assert.equal((await once(migration, 'exit'))[0], 0, logs);
   const service = start(['apps/stargate/dist/main.js'], serviceEnv);
@@ -62,12 +64,29 @@ try {
     headers: { ...(source ? { Origin: source } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  // Mirrors a browser: cookies are replaced or removed as responses set them.
+  const jar = new Map();
   let cookie;
   let session;
+  const header = (entries = jar) => [...entries].map(([name, value]) => `${name}=${value}`).join('; ') || undefined;
+  const receive = res => {
+    for (const line of res.headers.getSetCookie()) {
+      const pair = line.split(';')[0];
+      const name = pair.slice(0, pair.indexOf('='));
+      const value = pair.slice(name.length + 1);
+      if (value && !/Max-Age=0/i.test(line)) jar.set(name, value); else jar.delete(name);
+    }
+    cookie = header();
+    return res;
+  };
+  const refreshName = () => [...jar.keys()].find(name => !name.endsWith('-access'));
+  const refreshOnly = () => `${refreshName()}=${jar.get(refreshName())}`;
+  const accessExpiry = () => delay(accessTtl * 1000 + 300);
+  const current = async (cookies = cookie) => (await (await request('/api/session', { cookie: cookies })).json()).session;
   const login = async (p = password) => {
-    const res = await request('/api/session', { method: 'POST', body: { login: 'example', password: p } });
+    jar.clear();
+    const res = receive(await request('/api/session', { method: 'POST', body: { login: 'example', password: p } }));
     assert.equal(res.status, 200);
-    cookie = res.headers.get('set-cookie').split(';')[0];
     session = (await res.json()).session;
     return res;
   };
@@ -85,28 +104,51 @@ try {
     const res = await request('/api/session', { method: 'POST', body: { login: 'example', password: 'invalid password' } });
     assert.equal(res.status, 401); assert.equal(res.headers.get('set-cookie'), null);
   });
-  await check('sign-in returns safe identity and HttpOnly SameSite cookie', async () => {
+  await check('sign-in returns safe identity and two HttpOnly SameSite cookies', async () => {
     const res = await login();
-    assert.match(res.headers.get('set-cookie'), /HttpOnly/i); assert.match(res.headers.get('set-cookie'), /SameSite=lax/i);
+    const lines = res.headers.getSetCookie(); assert.equal(lines.length, 2);
+    for (const line of lines) { assert.match(line, /HttpOnly/i); assert.match(line, /SameSite=lax/i); }
+    assert.equal(jar.size, 2); assert(jar.has(`${refreshName()}-access`));
     assert.equal(session.accountId, account.id); assert.equal(session.ns, ns);
     assert.deepEqual(Object.keys(session).sort(), ['accountId', 'expiresAt', 'ns', 'sessionId']);
   });
-  await check('authenticated RSC renders without credentials or cookie mutation', async () => {
+  await check('authenticated RSC renders from the access cookie without credentials or cookie mutation', async () => {
     const res = await request('/dashboard', { cookie }); assert.equal(res.status, 200);
-    const html = await res.text(); assert(html.includes(account.id)); assert(!html.includes(apiKey)); assert(!html.includes(cookie.split('=')[1]));
+    const html = await res.text(); assert(html.includes(account.id)); assert(!html.includes(apiKey));
+    for (const value of jar.values()) assert(!html.includes(value));
     assert.equal(res.headers.get('set-cookie'), null);
   });
-  await check('session stays valid after access-token expiry without extending lifetime', async () => {
-    await delay(1200);
-    const res = await request('/api/session', { cookie });
-    assert.deepEqual((await res.json()).session, session); assert.equal(res.headers.get('set-cookie'), null);
+  await check('proxy refreshes after access-token expiry and slides the session expiry', async () => {
+    await accessExpiry();
+    const stale = cookie;
+    const res = receive(await request('/api/session', { cookie }));
+    const refreshed = (await res.json()).session;
+    assert.equal(refreshed.sessionId, session.sessionId);
+    assert(Date.parse(refreshed.expiresAt) > Date.parse(session.expiresAt), 'session expiry must slide');
+    const lines = res.headers.getSetCookie(); assert.equal(lines.length, 2);
+    const extended = lines.find(line => line.startsWith(`${refreshName()}=`));
+    assert.equal(new Date(extended.match(/Expires=([^;]+)/i)[1]).getTime(), Math.floor(Date.parse(refreshed.expiresAt) / 1000) * 1000);
+    assert.notEqual(cookie, stale);
     assert.match(res.headers.get('cache-control'), /no-store/);
+    session = refreshed;
+    // The refreshed access cookie serves the next page without another update.
+    const page = await request('/dashboard', { cookie }); assert.equal(page.status, 200); assert.equal(page.headers.get('set-cookie'), null);
   });
-  await check('tampered and cross-namespace refresh keys fail closed', async () => {
+  await check('a session cookie from before the upgrade is accepted and upgraded on a page request', async () => {
+    const res = await request('/dashboard', { cookie: refreshOnly() }); assert.equal(res.status, 200);
+    assert((await res.text()).includes(account.id));
+    assert.equal(res.headers.getSetCookie().length, 2);
+  });
+  await check('tampered and cross-namespace cookies fail closed', async () => {
     const foreign = await other.login({ login: 'example', password });
     for (const key of ['tampered', foreign.refreshKey]) {
-      const bad = `${cookie.split('=')[0]}=${key}`;
-      assert.deepEqual(await (await request('/api/session', { cookie: bad })).json(), { session: null });
+      const res = await request('/api/session', { cookie: `${refreshName()}=${key}` });
+      assert.deepEqual(await res.json(), { session: null });
+      assert.match(res.headers.get('set-cookie'), /Max-Age=0/);
+    }
+    const access = jar.get(`${refreshName()}-access`);
+    for (const value of [`${access.slice(0, -2)}${access.endsWith('AA') ? 'BB' : 'AA'}`, 'v1.forged', access.slice(3)]) {
+      assert.equal(await current(`${refreshName()}-access=${value}`), null);
     }
   });
   await check('mutations require the application origin and a live session', async () => {
@@ -116,37 +158,63 @@ try {
   const newPassword = 'next example updated password';
   await check('password change keeps this session and revokes other sessions', async () => {
     const second = await sdk.login({ login: 'example', password });
-    const res = await request('/api/password', { method: 'POST', cookie, body: { currentPassword: password, newPassword } });
+    const res = receive(await request('/api/password', { method: 'POST', cookie, body: { currentPassword: password, newPassword } }));
     assert.equal(res.status, 204);
-    assert((await (await request('/api/session', { cookie })).json()).session);
+    assert(await current());
     await assert.rejects(sdk.refresh({ refreshKey: second.refreshKey }), { code: 'REFRESH_INVALID' });
   });
-  await check('logout clears the cookie and immediately revokes the old one', async () => {
+  await check('logout clears both cookies and revokes the session', async () => {
+    const before = cookie; const key = refreshOnly();
     const res = await request('/api/session', { method: 'DELETE', cookie }); assert.equal(res.status, 204);
-    assert.match(res.headers.get('set-cookie'), /Max-Age=0/);
-    assert.deepEqual(await (await request('/api/session', { cookie })).json(), { session: null });
-    assert.equal((await request('/api/session', { method: 'DELETE', cookie })).status, 204);
+    const lines = res.headers.getSetCookie(); assert.equal(lines.length, 2);
+    for (const line of lines) assert.match(line, /Max-Age=0/);
+    receive(res); assert.equal(jar.size, 0);
+    // The refresh key is dead at once; a replayed access cookie dies with its token.
+    assert.equal(await current(key), null);
+    await accessExpiry();
+    assert.equal(await current(before), null);
+    assert.equal((await request('/api/session', { method: 'DELETE', cookie: before })).status, 204);
   });
-  await check('explicit session revocation immediately rejects protected requests', async () => {
-    await login(newPassword); await sdk.sessions.revoke(account.id, session.sessionId);
-    assert.deepEqual(await (await request('/api/session', { cookie })).json(), { session: null });
+  // Revocation reaches a browser when its access token expires, not before.
+  const revokedWithinOneTokenLifetime = async revoke => {
+    await login(newPassword);
+    const key = refreshOnly();
+    await revoke();
+    assert.equal(await current(key), null, 'the refresh key must stop working at once');
+    await accessExpiry();
+    const res = await request('/api/session', { cookie });
+    assert.deepEqual(await res.json(), { session: null });
+    assert.equal(res.headers.getSetCookie().length, 2);
+    const page = await request('/dashboard', { cookie }); assert.equal(page.status, 307);
+  };
+  await check('explicit session revocation ends the Next session within one access-token lifetime', async () => {
+    await revokedWithinOneTokenLifetime(() => sdk.sessions.revoke(account.id, session.sessionId));
   });
-  await check('disabled account immediately loses the Next session', async () => {
-    await login(newPassword); await sdk.accounts.update(account.id, { active: false });
-    assert.deepEqual(await (await request('/api/session', { cookie })).json(), { session: null });
+  await check('disabled account loses the Next session within one access-token lifetime', async () => {
+    await revokedWithinOneTokenLifetime(() => sdk.accounts.update(account.id, { active: false }));
     await sdk.accounts.update(account.id, { active: true });
   });
-  await check('password reset immediately invalidates existing Next sessions', async () => {
-    await login(newPassword); await sdk.accounts.resetPassword(account.id, password);
-    assert.deepEqual(await (await request('/api/session', { cookie })).json(), { session: null });
+  await check('password reset invalidates Next sessions within one access-token lifetime', async () => {
+    await revokedWithinOneTokenLifetime(() => sdk.accounts.resetPassword(account.id, password));
   });
-  await check('account deletion immediately invalidates existing Next sessions', async () => {
-    await login(); await sdk.accounts.delete(account.id);
-    assert.deepEqual(await (await request('/api/session', { cookie })).json(), { session: null });
+  await check('account deletion invalidates Next sessions within one access-token lifetime', async () => {
+    await login(); const key = refreshOnly(); await sdk.accounts.delete(account.id);
+    assert.equal(await current(key), null);
+    await accessExpiry();
+    assert.equal(await current(), null);
   });
-  await check('service outage is reported instead of silently becoming anonymous', async () => {
+  await check('service outage is reported where a session is needed, without signing users out', async () => {
+    const survivor = await sdk.accounts.create({ username: 'survivor', password });
+    jar.clear();
+    receive(await request('/api/session', { method: 'POST', body: { login: 'survivor', password } }));
     service.kill('SIGTERM'); await once(service, 'exit');
-    assert.equal((await request('/api/session', { cookie })).status, 503);
+    // A live access cookie keeps working: no request reaches the stopped service.
+    assert.equal((await current()).accountId, survivor.id);
+    await accessExpiry();
+    const res = await request('/api/session', { cookie });
+    assert.equal(res.status, 503); assert.equal(res.headers.get('set-cookie'), null);
+    // Routes that need no session stay up, and the cookies are kept for recovery.
+    const home = await request('/', { cookie }); assert.equal(home.status, 200); assert.equal(home.headers.get('set-cookie'), null);
   });
   console.log(`Next.js production HTTP integration: ${passed} scenarios passed`);
 } catch (error) {
