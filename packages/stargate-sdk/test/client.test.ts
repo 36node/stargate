@@ -130,3 +130,19 @@ it("enforces the configured timeout without retry", async () => {
   ).rejects.toBeInstanceOf(StargateTransportError);
   expect(calls).toBe(1);
 });
+
+it("fetches the public signing keys", async () => {
+  const calls: [string, RequestInit][] = [];
+  const client = createStargateClient({
+    endpoint: "https://auth.example",
+    apiKey: "secret",
+    ns: "customer",
+    fetch: async (url: unknown, init?: RequestInit) => {
+      calls.push([String(url), init!]);
+      return Response.json({ keys: [] });
+    },
+  });
+  expect(await client.jwks()).toEqual({ keys: [] });
+  expect(calls[0]?.[0]).toBe("https://auth.example/v1/auth/jwks");
+  expect(calls[0]?.[1]).toMatchObject({ method: "GET" });
+});

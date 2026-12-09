@@ -13,6 +13,7 @@ export type CreateAccountInput = components["schemas"]["CreateAccountInput"];
 export type PatchAccountInput = components["schemas"]["PatchAccountInput"];
 export type Tokens = components["schemas"]["Tokens"];
 export type Session = components["schemas"]["Session"];
+export type Jwks = components["schemas"]["Jwks"];
 export type AccountCollection = components["schemas"]["AccountCollection"];
 export class StargateApiError extends Error {
   readonly code: string;
@@ -144,6 +145,8 @@ export function createStargateClient(options: StargateClientOptions) {
       request<Tokens>("POST", "/v1/auth/external", input),
     refresh: (input: { refreshKey: string }) =>
       request<Tokens>("POST", "/v1/auth/refresh", input),
+    /** Public keys for verifying access tokens locally (ES256 deployments). */
+    jwks: () => request<Jwks>("GET", "/v1/auth/jwks"),
     logout: (accessToken: string) =>
       request<void>("POST", "/v1/auth/logout", undefined, accessToken),
     changePassword: (

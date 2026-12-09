@@ -1,6 +1,10 @@
 import "server-only";
 
-import { createNextStargate, type OAuthProviders } from "@36node/next-stargate";
+import {
+  type BearerOptions,
+  createNextStargate,
+  type OAuthProviders,
+} from "@36node/next-stargate";
 
 function required(name: string) {
   const value = process.env[name];
@@ -18,7 +22,25 @@ export function stargate() {
     origin: required("APP_ORIGIN"),
     ns: process.env.STARGATE_NS || null,
     providers: oauthProviders(),
+    bearer: bearerOptions(),
   });
+}
+
+/**
+ * Optional: also accept `Authorization: Bearer <access token>` from clients
+ * without cookies. Use the variable that matches how Stargate signs tokens.
+ */
+function bearerOptions(): BearerOptions | undefined {
+  const options: BearerOptions = {};
+  if (process.env.STARGATE_JWT_SECRET) {
+    options.jwtSecret = process.env.STARGATE_JWT_SECRET;
+  }
+  if (process.env.STARGATE_BEARER === "jwks") {
+    options.jwks = true;
+  } else if (process.env.STARGATE_JWT_PUBLIC_KEY) {
+    options.publicKey = process.env.STARGATE_JWT_PUBLIC_KEY;
+  }
+  return Object.keys(options).length > 0 ? options : undefined;
 }
 
 export function oauthProviders(): OAuthProviders {

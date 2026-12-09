@@ -1,12 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { jwtVerify, SignJWT } from "jose";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 
 import type { Config } from "./config.js";
 import { digest, hashPassword, verifyPassword } from "./crypto.js";
 import { transaction } from "./database.js";
 import { AuthError, fail } from "./errors.js";
+import { createJwt } from "./jwt.js";
 import {
   batch as batchSchema,
   changePassword as changePasswordSchema,
@@ -47,14 +47,17 @@ export function publicAccount(a: AccountRow) {
   };
 }
 export class AuthService {
-  private readonly jwtKey: Uint8Array;
+  private readonly jwt: ReturnType<typeof createJwt>;
   private readonly dummyHash = hashPassword(randomBytes(32).toString("hex"));
   readonly pool: Pool;
   readonly config: Config;
   constructor(pool: Pool, config: Config) {
     this.pool = pool;
     this.config = config;
-    this.jwtKey = new TextEncoder().encode(config.jwtSecret);
+    this.jwt = createJwt({
+      secret: config.jwtSecret,
+      privateKey: config.jwtPrivateKey,
+    });
   }
 
   // biome-ignore lint/nursery/useMaxParams: explicit audit fields mirror the stored event
@@ -275,14 +278,11 @@ export class AuthService {
       now + this.config.tokenTtl,
       Math.floor(expiresAt.getTime() / 1000)
     );
-    const accessToken = await new SignJWT({ sid: sessionId, ns: ctx.ns })
-      .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-      .setIssuer("stargate-auth")
-      .setAudience("stargate-auth")
-      .setSubject(accountId)
-      .setIssuedAt(now)
-      .setExpirationTime(expiry)
-      .sign(this.jwtKey);
+    const accessToken = await this.jwt.sign(
+      { sub: accountId, sid: sessionId, ns: ctx.ns },
+      now,
+      expiry
+    );
     return {
       accountId,
       ns: ctx.ns,
@@ -443,12 +443,7 @@ export class AuthService {
       return fail("ACCESS_TOKEN_INVALID", 401);
     }
     try {
-      const { payload } = await jwtVerify(token, this.jwtKey, {
-        algorithms: ["HS256"],
-        issuer: "stargate-auth",
-        audience: "stargate-auth",
-        requiredClaims: ["exp", "iat", "sub", "sid", "ns"],
-      });
+      const payload = await this.jwt.verify(token);
       if (
         payload.ns !== ctx.ns ||
         typeof payload.sub !== "string" ||
@@ -460,6 +455,10 @@ export class AuthService {
     } catch {
       return fail("ACCESS_TOKEN_INVALID", 401);
     }
+  }
+  /** Public keys only; empty when tokens are signed with the shared secret. */
+  jwks() {
+    return this.jwt.jwks;
   }
   async logout(ctx: Context, token: string | undefined) {
     const claims = await this.claims(ctx, token);

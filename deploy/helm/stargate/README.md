@@ -2,7 +2,7 @@
 
 OCI 仓库：`oci://registry-1.docker.io/36node/stargate-chart`。镜像：`docker.io/36node/stargate:0.4.0`。可通过 `helm pull` 下载固定版本；本地源码位于 deploy/helm/stargate。 <!-- x-release-please-version -->
 
-需要外部 PostgreSQL 和预先创建的 Secret（AUTH_API_KEY、AUTH_JWT_SECRET、AUTH_CREDENTIAL_SECRET）。三个认证密钥必须不同且至少 32 字节。数据库连接默认保存在同一 Secret 的 AUTH_DATABASE_URL 中，也可按下文通过 env/envFrom 配置。
+需要外部 PostgreSQL 和预先创建的 Secret（AUTH_API_KEY、AUTH_JWT_SECRET、AUTH_CREDENTIAL_SECRET）。三个认证密钥必须不同且至少 32 字节。如需以 ES256 签发 Access Token，在同一 Secret 中加入 AUTH_JWT_PRIVATE_KEY（EC P-256 私钥的 PEM）；此时 AUTH_JWT_SECRET 可以保留用于过渡，或在一个 Access Token 有效期后移除。数据库连接默认保存在同一 Secret 的 AUTH_DATABASE_URL 中，也可按下文通过 env/envFrom 配置。
 
 <!-- x-release-please-start-version -->
 ```sh

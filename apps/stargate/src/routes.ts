@@ -45,6 +45,7 @@ const ROUTE_0 = /^\/v1\/auth\/login$/;
 const ROUTE_1 = /^\/v1\/auth\/refresh$/;
 const ROUTE_2 = /^\/v1\/auth\/logout$/;
 const ROUTE_3 = /^\/v1\/auth\/password$/;
+const JWKS = /^\/v1\/auth\/jwks$/;
 const ROUTE_4 = /^\/v1\/accounts$/;
 const ROUTE_5 = /^\/v1\/accounts\/@batchGet$/;
 const ROUTE_6 = /^\/v1\/accounts\/([^/]+)$/;
@@ -88,6 +89,13 @@ export function routes(service: AuthService): Route[] {
       status: 204,
       run: async ({ ctx, req, token }) =>
         service.changePassword(ctx, token, await jsonBody(req)),
+    },
+    {
+      method: "GET",
+      path: JWKS,
+      name: "jwks",
+      status: 200,
+      run: () => Promise.resolve(service.jwks()),
     },
     {
       method: "POST",

@@ -98,7 +98,7 @@ const session = await stargate.getSession(); // StargateSession | null
 | `<cookieName>` | 随机 Refresh Key，固定不轮换 | 会话到期时间，每次刷新顺延 |
 | `<cookieName>-access` | 加密的 Access Token 与会话身份 | Access Token 到期时间 |
 
-读取会话时只在本地解密并校验 access Cookie，不访问 Stargate；它缺失或到期后才用 Refresh Key 刷新。应用无法验证 Access Token 的 JWT 签名，本地信任完全来自这层认证加密（AES-256-GCM），密钥绑定账户空间和 Cookie 名称，其他空间签发的 Cookie 无法通过校验。密钥默认由 apiKey 派生；设置 `cookieSecret`（至少 32 个字符）后可单独轮换 apiKey 而不影响已登录用户。同一账户空间的多个实例必须使用相同的密钥。
+读取会话时只在本地解密并校验 access Cookie，不访问 Stargate；它缺失或到期后才用 Refresh Key 刷新。Cookie 路径不验证 Access Token 的 JWT 签名，本地信任完全来自这层认证加密（AES-256-GCM），密钥绑定账户空间和 Cookie 名称，其他空间签发的 Cookie 无法通过校验。密钥默认由 apiKey 派生；设置 `cookieSecret`（至少 32 个字符）后可单独轮换 apiKey 而不影响已登录用户。同一账户空间的多个实例必须使用相同的密钥。
 
 **撤销不是即时的。** 撤销会话、禁用或删除账户、重置密码后，Refresh Key 立即失效，但浏览器已持有的 access Cookie 在 Access Token 到期前（默认最长 15 分钟，由 `AUTH_ACCESS_TOKEN_TTL` 控制）仍被信任。需要更快生效时调小该值。
 
@@ -109,6 +109,67 @@ await stargate.changePassword({ currentPassword, newPassword });
 ```
 
 改密保留当前会话并撤销其他会话。退出会清除本地 Cookie；远端撤销失败仍会抛出错误，应用不应把这种情况报告为远端撤销成功。
+
+## Bearer 认证（小程序等无 Cookie 客户端）
+
+同一个 Next 应用同时服务网页和小程序时，小程序没有 Cookie，登录后自行保存 Access Token，并在每次请求带上 `Authorization: Bearer <accessToken>`。开启 `bearer` 后，getSession、requireSession 会接受这个头；默认关闭，不配置时行为不变。
+
+按 Stargate 的签名方式选择：
+
+```ts
+createNextStargate({
+  // ...
+  // Stargate 使用 AUTH_JWT_SECRET（HS256）：应用持有同一个对称密钥
+  bearer: { jwtSecret: process.env.STARGATE_JWT_SECRET! },
+  // Stargate 使用 AUTH_JWT_PRIVATE_KEY（ES256）：直接配置 PEM 公钥
+  // bearer: { publicKey: process.env.STARGATE_JWT_PUBLIC_KEY! },
+  // 或由应用从 Stargate 获取公钥，换钥后自动更新
+  // bearer: { jwks: true },
+});
+```
+
+| 选项 | 算法 | 说明 |
+| --- | --- | --- |
+| `jwtSecret` | HS256 | 与服务端 `AUTH_JWT_SECRET` 相同，至少 32 字节。**持有它的应用可以伪造任意账户、任意空间的 Token**，仅在应用与 Stargate 完全互信时使用 |
+| `publicKey` | ES256 | EC P-256 公钥的 PEM；换行可写成 `\n`。更换签名密钥时需同步修改 |
+| `jwks` | ES256 | 通过 `GET /v1/auth/jwks` 获取公钥并缓存在进程内；遇到未知的 `kid` 时重新获取，每分钟最多一次 |
+
+每个密钥只验证对应的一种算法：公钥只验 ES256，对称密钥只验 HS256，公钥不会被当作 HS256 密钥使用。
+
+`jwtSecret` 可以与 `publicKey` 或 `jwks` 同时配置，用于 Stargate 从 HS256 切换到 ES256 期间同时接受两种 Token。切换顺序：
+
+1. 应用先同时配置 `jwtSecret` 和 `jwks`（或 `publicKey`）并发布。
+2. Stargate 加上 `AUTH_JWT_PRIVATE_KEY`，开始以 ES256 签发，同时仍接受 HS256。
+3. 等待一个 Access Token 有效期后，Stargate 移除 `AUTH_JWT_SECRET`，应用移除 `jwtSecret`。
+
+顺序反过来（服务端先切换）时，尚未更新的应用会拒绝新签发的 Token。验签通过后还会检查签发方、过期时间和账户空间，其他空间的 Token 无效。
+
+规则：
+
+- **带 Bearer 头的请求只看这个 Token。** 无效即视为未登录，不会回退到 Cookie；其他 Authorization 方案（如 Basic）不受影响，仍走 Cookie。
+- **Bearer 路径不写 Cookie，也不访问 Stargate**（`jwks` 方式仅在获取公钥时访问）。proxy 遇到带 Bearer 头的请求直接放行。
+- **`expiresAt` 是 Access Token 的到期时间**，不是会话到期时间：Token 中只有前者。
+- **撤销不是即时的。** Token 在本地校验，会话被撤销、账户被禁用后，已签发的 Access Token 在到期前仍被接受，与 Cookie 路径相同。
+- **不做 Origin 检查。** 浏览器不会跨站自动附带 Authorization 头，Bearer 路径没有 CSRF 问题；Cookie 路径的 Origin 检查不变。
+- signIn、signOut、changePassword 仍只用于 Cookie 会话。
+- `jwks` 方式下获取公钥失败会抛出，不会当作未登录。
+
+小程序的登录、刷新和退出不经过本包，直接在应用的接口里使用 `@36node/stargate-sdk`，把 Token 返回给客户端：
+
+```ts
+import { createStargateClient } from '@36node/stargate-sdk';
+
+const client = createStargateClient({ endpoint, apiKey, ns: 'shop-customer' });
+
+// 登录：返回 accessToken、accessTokenExpiresAt、refreshKey、refreshExpiresAt
+const tokens = await client.login({ login, password });
+// Access Token 到期前用 Refresh Key 换新（同时顺延会话）
+const next = await client.refresh({ refreshKey });
+// 退出
+await client.logout(accessToken);
+```
+
+这些接口不依赖 Cookie，由应用自行做限流和参数校验。Refresh Key 是长期凭证，客户端应放在平台提供的安全存储中。
 
 ## Client Components
 

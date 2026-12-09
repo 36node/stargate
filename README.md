@@ -267,6 +267,16 @@ username、phone、email 至少填写一个。登录标识在空间内唯一；�
 
 Access Token 默认 15 分钟有效。Session 采用滑动过期：`AUTH_SESSION_TTL`（默认 7 天）是空闲超时，每次成功刷新都会把到期时间顺延为“当前时间 + TTL”，持续使用的会话不会到期；已过期的会话不能通过刷新恢复，Refresh Key 不轮换。顺延只在刷新时发生，调用方通常每个 Access Token 有效期刷新一次，因此 `AUTH_SESSION_TTL` 应明显大于 `AUTH_ACCESS_TOKEN_TTL`。自助改密保留当前会话，管理员重置密码、禁用与删除账户撤销全部会话。已签发 JWT 在仅做本地验签的调用方中可存活至自身过期。
 
+Access Token 的签名方式由配置决定，`AUTH_JWT_SECRET` 与 `AUTH_JWT_PRIVATE_KEY` 至少配置一个：
+
+| 配置 | 签名 | 应用如何验证 Token |
+| --- | --- | --- |
+| 仅 `AUTH_JWT_SECRET` | HS256 | 持有同一个对称密钥。持有者可以伪造任意 Token，只适用于完全互信的应用 |
+| `AUTH_JWT_PRIVATE_KEY` | ES256 | 持有公钥，或通过 `GET /v1/auth/jwks` 获取 |
+| 两者都配置 | ES256 签发，两种都接受 | 用于从对称切换到非对称：等待一个 Access Token 有效期后移除 `AUTH_JWT_SECRET` |
+
+私钥为 EC P-256 的 PEM（`openssl ecparam -genkey -name prime256v1 -noout | openssl pkcs8 -topk8 -nocrypt`），环境变量中可以直接写 PEM、把换行写成 `\n`，或写 PEM 的 base64。公钥由私钥推导，不需要单独配置。切换签名方式不影响 Refresh Key，用户无需重新登录。
+
 ## 迁移
 
 详见 [迁移说明](docs/auth-migration.md)。导入器支持本仓库旧 Stargate Next 的 PostgreSQL 数据，保留账户 ID，`default` 租户映射为 `ns=null`；旧 Session、租户设置和 API Key 不迁移。最早版本 MongoDB 需要先完成独立的数据转换。

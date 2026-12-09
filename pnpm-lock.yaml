@@ -134,6 +134,9 @@ importers:
       '@36node/stargate-sdk':
         specifier: workspace:^
         version: link:../stargate-sdk
+      jose:
+        specifier: ^6.0.12
+        version: 6.2.4
       server-only:
         specifier: 0.0.1
         version: 0.0.1
