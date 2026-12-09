@@ -5,7 +5,7 @@
     "build": "turbo build",
     "build:ci": "turbo build:ci",
     "dev": "turbo dev",
-    "check": "biome check apps/stargate/src apps/stargate/test apps/stargate/scripts packages/stargate-sdk/src/index.ts packages/stargate-sdk/test packages/next-stargate/src packages/next-stargate/test apps/next-example/app apps/next-example/lib",
+    "check": "biome check apps/stargate/src apps/stargate/test apps/stargate/scripts packages/stargate-sdk/src/index.ts packages/stargate-sdk/test packages/next-stargate/src packages/next-stargate/test apps/next-example/app apps/next-example/lib apps/next-example/proxy.ts",
     "test": "turbo test",
     "test:integration": "pnpm --filter stargate test:integration",
     "typecheck": "turbo typecheck",

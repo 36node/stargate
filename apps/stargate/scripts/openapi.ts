@@ -174,7 +174,7 @@ operation(
   "post",
   "/v1/auth/refresh",
   "refresh",
-  "Issue access token without extending session",
+  "Issue access token and extend the session idle timeout",
   ref("Tokens"),
   200,
   "RefreshInput"

@@ -24,6 +24,34 @@ export const stargate = createNextStargate({
 
 origin 必须与浏览器实际访问的协议、域名和端口一致。HTTPS 自动启用 Secure Cookie，默认使用 __Host- 前缀；本地 HTTP 可运行。Cookie 始终 HttpOnly、SameSite=Lax、Path=/。默认名称包含账户空间摘要；同域多个应用可通过 cookieName 分开。
 
+## proxy.ts（必需）
+
+```ts
+// proxy.ts
+import { stargate } from '@/lib/stargate';
+
+export const proxy = stargate.proxy;
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+```
+
+proxy 在渲染前检查会话：Access Token 未到期时不访问 Stargate；到期后刷新一次，重写 Cookie 并把会话到期时间顺延。Server Component 不能写 Cookie，因此续期只能在这里完成。未配置时功能仍然正确，但每次读取会话都会访问 Stargate，Cookie 也不会续期，用户会在登录后一个 `AUTH_SESSION_TTL` 时被登出；开发环境会打印一次警告。
+
+已有自己的 proxy 逻辑，或一个应用使用多个账户空间时，用 updateSession 组合：
+
+```ts
+import type { NextRequest } from 'next/server';
+import { admin, driver } from '@/lib/stargate'; // 每个账户空间一个实例
+
+export async function proxy(request: NextRequest) {
+  const response = await admin.updateSession(request);
+  await driver.updateSession(request, response);
+  response.headers.set('x-frame-options', 'DENY'); // 应用自己的逻辑
+  return response;
+}
+```
+
+updateSession 在传入的 response 上追加 Cookie 并返回同一个对象；请返回它，另行构造的重定向或重写会丢失刷新后的 Cookie。Stargate 不可用时 proxy 不报错、不改动 Cookie，无需登录的页面照常访问；错误由读取会话的位置抛出。
+
 ## Server Actions
 
 ```ts
@@ -61,9 +89,20 @@ export default async function Dashboard() {
 const session = await stargate.getSession(); // StargateSession | null
 ```
 
-公开会话仅含 accountId、sessionId、ns、expiresAt。浏览器收到随机 Refresh Key 的 HttpOnly Cookie；Access Token 只在应用服务端短暂使用，服务 API Key 不下发浏览器。每次 getSession 都通过 Stargate 的 refresh 接口实时验证账户状态和会话，且显式禁用 Next Data Cache；因此无需向应用分发 JWT 签名密钥，也不会等 Access Token 过期后才响应撤销。
+公开会话仅含 accountId、sessionId、ns、expiresAt；expiresAt 是不再活动时的到期时间，会随刷新顺延。服务 API Key 不下发浏览器。
 
-Refresh Key 和到期时间固定，RSC 读取会话不写 Cookie、不延长会话。每次读取会话会有一次内部服务请求；不要把结果放入跨请求缓存。无 Cookie 或无效会话返回 null，服务故障/配置错误会抛出，交给应用错误页或 503 处理。
+浏览器保存两个 HttpOnly Cookie：
+
+| Cookie | 内容 | 有效期 |
+| --- | --- | --- |
+| `<cookieName>` | 随机 Refresh Key，固定不轮换 | 会话到期时间，每次刷新顺延 |
+| `<cookieName>-access` | 加密的 Access Token 与会话身份 | Access Token 到期时间 |
+
+读取会话时只在本地解密并校验 access Cookie，不访问 Stargate；它缺失或到期后才用 Refresh Key 刷新。应用无法验证 Access Token 的 JWT 签名，本地信任完全来自这层认证加密（AES-256-GCM），密钥绑定账户空间和 Cookie 名称，其他空间签发的 Cookie 无法通过校验。密钥默认由 apiKey 派生；设置 `cookieSecret`（至少 32 个字符）后可单独轮换 apiKey 而不影响已登录用户。同一账户空间的多个实例必须使用相同的密钥。
+
+**撤销不是即时的。** 撤销会话、禁用或删除账户、重置密码后，Refresh Key 立即失效，但浏览器已持有的 access Cookie 在 Access Token 到期前（默认最长 15 分钟，由 `AUTH_ACCESS_TOKEN_TTL` 控制）仍被信任。需要更快生效时调小该值。
+
+同一次渲染中多次调用 getSession 只读取一次。无 Cookie 或无效会话返回 null；Access Token 已到期而 Stargate 不可用或配置错误时会抛出，交给应用错误页或 503 处理，不会当作未登录。不要把结果放入跨请求缓存。
 
 ```ts
 await stargate.changePassword({ currentPassword, newPassword });
@@ -90,7 +129,14 @@ export function ClientView() {
 }
 ```
 
-React Context 仅用于展示。应用的权限、角色、资料和接口授权由自身业务层管理。浏览器不要导入包的服务端主入口。当前实现面向 Node.js runtime，不作为 Edge Middleware 使用。
+React Context 仅用于展示。应用的权限、角色、资料和接口授权由自身业务层管理。浏览器不要导入包的服务端主入口。当前实现面向 Node.js runtime（Next.js 16 的 proxy 默认即为 Node.js runtime），不支持 Edge runtime。
+
+## 从 0.3 升级
+
+- 新增 proxy.ts（见上文）。未配置时会话不会续期。
+- 已登录用户无需重新登录：原有 Cookie 的名称和格式不变，首次请求时自动补发 access Cookie。
+- 撤销由即时生效变为最长延迟一个 Access Token 有效期。
+- 服务端需同时升级：`AUTH_SESSION_TTL` 由会话总时长变为空闲超时。
 
 可运行示例：[apps/next-example](../../apps/next-example)。
 

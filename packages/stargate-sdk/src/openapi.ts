@@ -64,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue access token without extending session */
+        /** Issue access token and extend the session idle timeout */
         post: operations["refresh"];
         delete?: never;
         options?: never;

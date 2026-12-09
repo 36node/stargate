@@ -186,7 +186,7 @@
     "/v1/auth/refresh": {
       "post": {
         "operationId": "refresh",
-        "summary": "Issue access token without extending session",
+        "summary": "Issue access token and extend the session idle timeout",
         "security": [
           {
             "serviceKey": []

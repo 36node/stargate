@@ -1,6 +1,6 @@
 # Next.js 接入示例
 
-包含 Server Action 登录/退出、受保护的 Server Component、Route Handler 会话与改密接口，以及 React useSession 展示。服务 API Key 只保留在应用服务端。
+包含 Server Action 登录/退出、受保护的 Server Component、Route Handler 会话与改密接口、刷新并续期会话的 proxy.ts，以及 React useSession 展示。服务 API Key 只保留在应用服务端。
 
 ## 本地运行
 
@@ -47,7 +47,7 @@ pnpm build
 AUTH_TEST_DATABASE_URL=postgresql://auth:auth_local_only@127.0.0.1:5432/auth_test pnpm test:next
 ```
 
-测试自动启动独立端口的 Stargate 和 Next 生产服务，验证登录、RSC、跨站请求拒绝、空间隔离、改密、撤销、停用、删除与故障处理；进程结束时自动停止。只接受名称以 _test 结尾的数据库。
+测试自动启动独立端口的 Stargate 和 Next 生产服务，验证登录、RSC、本地会话校验、proxy 刷新与续期、跨站请求拒绝、空间隔离、改密、撤销、停用、删除与故障处理；进程结束时自动停止。只接受名称以 _test 结尾的数据库。
 
 ## 第三方登录
 
