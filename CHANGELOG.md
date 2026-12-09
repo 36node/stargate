@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/36node/stargate/compare/stargate-v0.5.0...stargate-v0.6.0) (2026-12-09)
+
+
+### Features
+
+* **next-stargate:** add permission checks and client permission context ([#113](https://github.com/36node/stargate/issues/113)) ([370ab69](https://github.com/36node/stargate/commit/370ab69d557744f650535c78200cb2daa1a30aa3))
+
 ## [0.5.0](https://github.com/36node/stargate/compare/stargate-v0.4.0...stargate-v0.5.0) (2026-12-09)
 
 
