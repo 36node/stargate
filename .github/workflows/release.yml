@@ -142,9 +142,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "stargate-v${VERSION}" --pattern '*.tgz' --dir artifacts
+      # Authenticates through npm trusted publishing (OIDC, id-token: write).
+      # The trusted publisher on npm is registered for release-please.yml.
       - name: Publish npm packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node scripts/publish-npm.mjs
       - name: Verify public npm metadata and downloads
         run: node scripts/verify-npm-release.mjs
