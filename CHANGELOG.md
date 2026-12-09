@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/36node/stargate/compare/stargate-v0.4.0...stargate-v0.5.0) (2026-12-09)
+
+
+### Features
+
+* accept Bearer access tokens and sign with ES256 ([#111](https://github.com/36node/stargate/issues/111)) ([d1e83bb](https://github.com/36node/stargate/commit/d1e83bbb592838c20aeda267ba766a7ca2ac3f03))
+
 ## [0.4.0](https://github.com/36node/stargate/compare/stargate-v0.3.1...stargate-v0.4.0) (2026-12-09)
 
 
