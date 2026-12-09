@@ -158,7 +158,20 @@ return <StargateProvider session={session}><ClientView /></StargateProvider>;
 'use client';
 import { useSession } from '@36node/next-stargate/react';
 const session = useSession();`)}
-    <p>公开会话只包含 accountId、sessionId、ns、expiresAt。权限与角色由应用管理，Context 只用于展示。</p>
+    <p>公开会话只包含 accountId、sessionId、ns、expiresAt。权限与角色由应用管理，Context 只用于展示。useLoginAccountId() 返回 Stargate accountId，应用有自己的用户 ID 时需要自行映射。</p>
+    <h2>权限判断</h2>${code(`// 服务端与客户端通用
+import { checkPermission } from '@36node/next-stargate/permission';
+checkPermission(['order:*', 'user:read'], 'order:read'); // true
+
+// Server Component：权限列表由应用自己查询
+<StargateProvider session={session} permissions={permissions}>...</StargateProvider>
+
+// Client Component
+'use client';
+import { PermissionGuard, usePermissions } from '@36node/next-stargate/react';
+<PermissionGuard required="order:write"><EditButton /></PermissionGuard>`)}
+    <p>权限串按冒号分段。整段的 <code>*</code> 匹配其后全部内容，<code>(b|c)</code> 表示多选，<code>!c</code> 与 <code>!(c|d)</code> 表示排除；多个要求须全部满足。权限列表不在 Stargate 会话里，由应用传入。PermissionInjector 在挂载期间追加权限，usePermissions 返回当前列表和修改方法。</p>
+    <p>客户端的判断只决定显示什么。接口、Server Action 和页面数据必须在服务端用 checkPermission 再判断一次。</p>
     <h2>Bearer 认证</h2><p>小程序等没有 Cookie 的客户端在请求中携带 <code>Authorization: Bearer &lt;accessToken&gt;</code>。配置 <code>bearer</code> 后 getSession 与 requireSession 接受该头，默认关闭。按服务端签名方式选择：<code>{ jwtSecret }</code>（HS256，对称密钥）、<code>{ publicKey }</code>（ES256，PEM 公钥）或 <code>{ jwks: true }</code>（ES256，自动获取公钥）。</p>
     <p>带 Bearer 头的请求只看该 Token，无效即未登录，不回退到 Cookie；该路径不写 Cookie、不做 Origin 检查。Token 在本地校验，撤销最长延迟一个 Access Token 有效期；返回的 expiresAt 是 Access Token 的到期时间。持有对称密钥的应用可以伪造 Token，仅在完全互信时使用。登录、刷新和退出直接使用 @36node/stargate-sdk。</p>
     <h2>会话校验</h2><p>浏览器保存两个 HttpOnly Cookie：随机 Refresh Key，以及加密的 Access Token 与会话身份。读取会话时只在本地解密校验，Access Token 到期后才通过内部服务刷新，并把会话到期时间顺延。加密密钥默认由服务 API Key 派生，也可通过 cookieSecret 单独配置；密钥绑定账户空间，应用不需要持有 JWT 签名密钥。</p><p>撤销会话、禁用或删除账户、重置密码后，Refresh Key 立即失效，已签发的 access Cookie 在 Access Token 到期前（默认最长 15 分钟）仍被信任。</p>
