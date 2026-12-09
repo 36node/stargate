@@ -6,7 +6,7 @@ selectorComponent: stargate
 podAnnotations: {}
 image:
   repository: docker.io/36node/stargate
-  tag: "0.5.0" # x-release-please-version
+  tag: "0.6.0" # x-release-please-version
   digest: ""
   pullPolicy: IfNotPresent
 # Pre-create a Secret containing the AUTH credentials and database settings.

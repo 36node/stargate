@@ -217,8 +217,8 @@ pnpm add @36node/next-stargate
 
 <!-- x-release-please-start-version -->
 ```sh
-docker pull 36node/stargate:0.5.0
-helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.5.0
+docker pull 36node/stargate:0.6.0
+helm pull oci://registry-1.docker.io/36node/stargate-chart --version 0.6.0
 ```
 <!-- x-release-please-end -->
 
