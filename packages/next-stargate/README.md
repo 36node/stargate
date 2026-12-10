@@ -255,6 +255,35 @@ export function ClientView() {
 
 客户端的判断只决定显示什么，不是授权。接口、Server Action 和页面数据必须在服务端用 `checkPermission` 再判断一次。
 
+## 在 Vitest 里测试
+
+测试只要直接或间接导入了包的主入口（例如服务层依赖了封装它的 auth 模块），默认配置下会在导入阶段失败，先后遇到两个报错：
+
+- `Cannot find module '.../node_modules/next/headers'`：Vitest 默认把 `node_modules` 里的依赖交给 Node 直接加载，而 `next` 没有 `exports` 映射，Node 的 ESM 解析找不到 `next/headers`、`next/navigation`、`next/server`。
+- `This module cannot be imported from a Client Component module`：主入口第一行是 `import 'server-only'`，在测试进程里会抛错。
+
+在应用的 Vitest 配置里让 Vite 内联解析这个包，并把 `server-only` 指向一个空模块：
+
+```ts
+// vitest.config.ts
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: {
+    // test/empty.ts 是应用里的一个空文件
+    alias: { 'server-only': fileURLToPath(new URL('./test/empty.ts', import.meta.url)) },
+  },
+  test: {
+    server: { deps: { inline: [/@36node\/next-stargate/] } },
+  },
+});
+```
+
+两项都需要，只配其中一项仍会报错。`/permission` 和 `/react` 入口不导入 `next` 和 `server-only`，不需要这些配置。
+
+这只解决导入问题。`getSession` 等方法依赖 Next 的请求上下文，在测试里直接调用会抛错，请 mock 应用自己封装的 auth 模块。另外 Vitest 会把 `process.env.BASE_URL` 设为 `/`，应用如果用这个变量推导 `origin`，需要在 `test.env` 里显式给出。
+
 ## 从 0.3 升级
 
 - 新增 proxy.ts（见上文）。未配置时会话不会续期。
