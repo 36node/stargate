@@ -49,7 +49,7 @@ jobs:
         env:
           AUTH_SMOKE_IMAGE: stargate-auth:ci
           AUTH_SMOKE_DATABASE_URL: postgresql://auth:auth_test_only@host.docker.internal:5432/auth_test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: stargate-packages-and-docs
           path: |
