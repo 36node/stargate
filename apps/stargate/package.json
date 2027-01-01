@@ -17,13 +17,13 @@
   "dependencies": {
     "dotenv": "^16.6.1",
     "jose": "^6.0.12",
-    "pg": "^8.19.0",
+    "pg": "^8.23.1",
     "zod": "catalog:zod"
   },
   "devDependencies": {
     "@36node/stargate-sdk": "workspace:*",
     "@types/node": "catalog:toolchain",
-    "@types/pg": "^8.18.0",
+    "@types/pg": "^8.23.1",
     "tsup": "8.5.1",
     "tsx": "catalog:toolchain",
     "typescript": "catalog:toolchain",
