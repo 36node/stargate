@@ -12,7 +12,7 @@ catalogs:
   toolchain:
     "@types/node": ^24
     tsx: ~4.23.12
-    typescript: ~6.0.3
+    typescript: ~7.1.2
     vitest: ^4.1.9
   zod:
     zod: ^4.4.3
