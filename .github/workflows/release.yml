@@ -68,7 +68,7 @@ jobs:
       - run: pnpm check && pnpm typecheck && pnpm test && pnpm test:integration && pnpm build && pnpm test:next
       - run: pnpm --filter @36node/stargate-sdk pack --pack-destination ./artifacts && pnpm --filter @36node/next-stargate pack --pack-destination ./artifacts
       - run: node scripts/test-next-package.mjs
-      - uses: azure/setup-helm@v4.3.0
+      - uses: azure/setup-helm@v5.1.0
       - run: helm lint deploy/helm/stargate --set existingSecret=auth-test && node scripts/verify-auth-chart.mjs && helm package deploy/helm/stargate --destination artifacts
       - run: docker build -f apps/stargate/Dockerfile -t stargate-auth:release-test .
       - name: Test runtime migration and packaged SDK
