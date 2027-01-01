@@ -28,7 +28,7 @@ jobs:
         env:
           DOCS_SOURCE_REF: ${{ github.ref_name }}
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/docs/dist
       - uses: actions/deploy-pages@v4
